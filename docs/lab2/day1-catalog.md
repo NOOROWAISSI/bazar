@@ -37,6 +37,6 @@ We sent PATCH /update/1 with stock_delta -1 to port 5001 and queried both instan
 
 The results show that the two instances use independent databases. Updates are not synchronized yet.
 
-To restore the test stock, send PATCH /update/1 with stock_delta 1 to port 5001 once. Restoration has not yet been verified.
+To restore the test stock, send PATCH /update/1 with stock_delta 1 to port 5001 once. The restoration request returned quantity 10 on Catalog 1, matching the last observed quantity on Catalog 2.
 
 Replication, new books, load balancing and cache invalidation are not implemented in this step.
