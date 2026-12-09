@@ -3,6 +3,7 @@
 import logging
 import os
 import sqlite3
+import threading
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -20,6 +21,16 @@ DATABASE_PATH = Path(
 )
 CATALOG_URL = os.environ.get("CATALOG_URL", "http://127.0.0.1:5001").rstrip("/")
 CATALOG_TIMEOUT = (3.05, 5)
+ORDER_ROLE = os.environ.get("ORDER_ROLE", "standalone")
+ORDER_PEER_URL = os.environ.get("ORDER_PEER_URL", "").rstrip("/")
+PURCHASE_LOCK = threading.Lock()
+
+if ORDER_ROLE not in ("standalone", "primary", "backup"):
+    raise ValueError("Invalid ORDER_ROLE")
+
+if ORDER_ROLE == "primary" and not ORDER_PEER_URL:
+    raise ValueError("Primary requires ORDER_PEER_URL")
+
 
 app = Flask(__name__)
 app.logger.setLevel(logging.INFO)
@@ -58,8 +69,82 @@ def health():
     return jsonify(status="ok")
 
 
+@app.post("/internal/replicate/order")
+def replicate_order():
+    if ORDER_ROLE != "backup":
+        return jsonify(error="Replication requires backup role"), 403
+
+    record = request.get_json(silent=True)
+    fields = ("id", "item_id", "title", "price", "created_at")
+
+    if not isinstance(record, dict) or set(record) != set(fields):
+        return jsonify(error="Invalid order record"), 400
+
+    if (
+        type(record["id"]) is not int
+        or record["id"] <= 0
+        or type(record["item_id"]) is not int
+        or record["item_id"] <= 0
+        or not isinstance(record["title"], str)
+        or type(record["price"]) not in (int, float)
+        or not isinstance(record["created_at"], str)
+    ):
+        return jsonify(error="Invalid order fields"), 400
+
+    values = tuple(record[field] for field in fields)
+
+    try:
+        with closing(sqlite3.connect(DATABASE_PATH, timeout=15)) as connection:
+            with connection:
+                connection.execute("BEGIN IMMEDIATE")
+                existing = connection.execute(
+                    "SELECT id, item_id, title, price, created_at "
+                    "FROM orders WHERE id = ?",
+                    (record["id"],),
+                ).fetchone()
+
+                if existing is not None:
+                    if existing != values:
+                        return jsonify(error="Conflicting order record"), 409
+                    return jsonify(status="already_replicated"), 200
+
+                connection.execute(
+                    "INSERT INTO orders "
+                    "(id, item_id, title, price, created_at) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    values,
+                )
+    except (sqlite3.Error, OverflowError):
+        return jsonify(error="Replication storage failed"), 500
+
+    return jsonify(status="replicated"), 201
+
+
+def replicate_to_backup(record):
+    try:
+        response = requests.post(
+            f"{ORDER_PEER_URL}/internal/replicate/order",
+            json=record,
+            timeout=CATALOG_TIMEOUT,
+        )
+        return response.status_code in (200, 201)
+    except requests.RequestException:
+        return False
+
+
 @app.post("/purchase/<int:item_id>")
 def purchase(item_id):
+    if ORDER_ROLE == "backup":
+        return jsonify(error="Purchases require Order Primary"), 403
+
+    if ORDER_ROLE == "primary":
+        with PURCHASE_LOCK:
+            return execute_purchase(item_id)
+
+    return execute_purchase(item_id)
+
+
+def execute_purchase(item_id):
     try:
         book_response = requests.get(
             f"{CATALOG_URL}/query/item/{item_id}", timeout=CATALOG_TIMEOUT
@@ -102,6 +187,7 @@ def purchase(item_id):
             error="Catalog returned an unexpected response; purchase outcome may be unknown"
         ), 502
 
+    created_at = datetime.now(timezone.utc).isoformat()
     try:
         with closing(sqlite3.connect(DATABASE_PATH, timeout=15)) as connection:
             with connection:
@@ -110,7 +196,7 @@ def purchase(item_id):
                     INSERT INTO orders (item_id, title, price, created_at)
                     VALUES (?, ?, ?, ?)
                     """,
-                    (item_id, title, price, datetime.now(timezone.utc).isoformat()),
+                    (item_id, title, price, created_at),
                 )
                 order_id = cursor.lastrowid
     except sqlite3.Error:
@@ -128,6 +214,22 @@ def purchase(item_id):
                 compensation_error=str(error),
             ), 500
         return jsonify(error="Could not save the order; stock was restored"), 500
+
+    if ORDER_ROLE == "primary":
+        record = {
+            "id": order_id,
+            "item_id": item_id,
+            "title": title,
+            "price": price,
+            "created_at": created_at,
+        }
+
+        if not replicate_to_backup(record):
+            app.logger.error("Replication failed for order %s", order_id)
+            return jsonify(
+                error="Order saved on primary but replication is unconfirmed; do not retry automatically",
+                order_id=order_id,
+            ), 503
 
     app.logger.info("bought book %s", title)
     return jsonify(
