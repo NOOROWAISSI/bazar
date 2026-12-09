@@ -21,6 +21,9 @@ BOOKS = [
     (2, "RPCs for Noobs.", "distributed systems", 5000, 10),
     (3, "Xen and the Art of Surviving Undergraduate School.", "undergraduate school", 3500, 10),
     (4, "Cooking for the Impatient Undergrad.", "undergraduate school", 2500, 10),
+    (5, "How to finish Project 3 on time", "distributed systems", 3000, 10),
+    (6, "Why theory classes are so hard.", "undergraduate school", 3500, 10),
+    (7, "Spring in the Pioneer Valley", "undergraduate school", 2500, 10),
 ]
 
 
