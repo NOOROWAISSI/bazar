@@ -41,7 +41,15 @@ Run in a separate terminal using default standalone settings:
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-Five replication tests were added. Test results for this step are pending local execution.
+Five replication tests were added. The full local test suite ran on December 10:
+
+```text
+Ran 28 tests in 8.024s
+
+OK
+```
+
+All 23 existing tests and five new replication tests passed. The new tests exercise the backup endpoint using separate temporary databases and replace the network send with a test function. Live HTTP replication between two separate server processes is still to be verified.
 
 ## Current limits
 
