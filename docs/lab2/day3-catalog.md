@@ -49,7 +49,13 @@ Ran 28 tests in 8.024s
 OK
 ```
 
-All 23 existing tests and five new replication tests passed. The new tests exercise the backup endpoint using separate temporary databases and replace the network send with a test function. Live HTTP replication between two separate server processes is still to be verified.
+All 23 existing tests and five new replication tests passed. The new tests exercise the backup endpoint using separate temporary databases and replace the network send with a test function. ## Live HTTP test
+
+Started Catalog Primary on port 5001 and Catalog Backup on port 5003. Sent PATCH /update/1 with stock_delta -1 and a new UUID. The primary returned HTTP 200 and quantity 9.
+
+Separate GET requests to ports 5001 and 5003 both returned quantity 9 and price 40.0. Resending the original PATCH with the same JSON body returned quantity 9, confirming that the primary did not decrement stock again.
+
+Stock restoration and a final read of both replicas are pending.
 
 ## Current limits
 
