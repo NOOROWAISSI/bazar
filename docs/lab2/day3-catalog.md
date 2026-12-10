@@ -55,7 +55,7 @@ Started Catalog Primary on port 5001 and Catalog Backup on port 5003. Sent PATCH
 
 Separate GET requests to ports 5001 and 5003 both returned quantity 9 and price 40.0. Resending the original PATCH with the same JSON body returned quantity 9, confirming that the primary did not decrement stock again.
 
-Stock restoration and a final read of both replicas are pending.
+Stock was restored through the primary with stock_delta 1 and a new operation ID. The update returned quantity 10. Subsequent GET requests to both replicas returned quantity 10 and price 40.0, confirming successful restoration.
 
 ## Current limits
 
