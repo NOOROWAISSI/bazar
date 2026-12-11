@@ -84,5 +84,45 @@ class CatalogReplicationTests(unittest.TestCase):
         self.assertEqual(self.book(self.primary)["quantity"], 10)
 
 
+    def test_invalidation_failure_leaves_stock_unchanged(self):
+        with patch.object(catalog, "notify_cache", return_value=False), \
+                patch.object(catalog, "replicate_to_backup") as send:
+            self.assertEqual(self.update("pending", stock_delta=-1).status_code, 503)
+            self.assertEqual(self.book(self.primary)["quantity"], 10)
+            self.assertEqual(self.update("another", stock_delta=-1).status_code, 503)
+            send.assert_not_called()
+
+        with patch.object(catalog, "notify_cache", return_value=True), \
+                patch.object(catalog, "replicate_to_backup", side_effect=self.send_to_backup):
+            self.assertEqual(self.update("pending", stock_delta=-1).status_code, 200)
+        self.assertEqual(self.book(self.primary)["quantity"], 9)
+        self.assertEqual(self.book(self.backup)["quantity"], 9)
+
+    def test_completion_failure_retries_without_repeating_write(self):
+        events = []
+
+        def notify(endpoint, item_id, operation_id):
+            events.append(endpoint)
+            if endpoint == "/invalidate":
+                self.assertEqual(self.book(self.primary)["quantity"], 10)
+                return True
+            self.assertEqual(self.book(self.primary), self.book(self.backup))
+            return False
+
+        with patch.object(catalog, "notify_cache", side_effect=notify), \
+                patch.object(catalog, "replicate_to_backup", side_effect=self.send_to_backup):
+            self.assertEqual(self.update("pending", stock_delta=-1).status_code, 503)
+            self.assertEqual(self.update("another", stock_delta=-1).status_code, 503)
+        self.assertEqual(events, ["/invalidate", "/update-complete"])
+
+        with patch.object(catalog, "notify_cache", return_value=True) as callback, \
+                patch.object(catalog, "replicate_to_backup") as send:
+            self.assertEqual(self.update("pending", stock_delta=-1).status_code, 200)
+            callback.assert_called_once_with("/update-complete", 1, "pending")
+            send.assert_not_called()
+        self.assertEqual(self.book(self.primary)["quantity"], 9)
+        self.assertEqual(self.book(self.backup)["quantity"], 9)
+
+
 if __name__ == "__main__":
     unittest.main()
