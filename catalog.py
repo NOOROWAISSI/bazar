@@ -19,6 +19,7 @@ DATABASE_PATH = Path(os.environ.get("CATALOG_DATABASE_PATH", Path(__file__).reso
 
 CATALOG_ROLE = os.environ.get("CATALOG_ROLE", "standalone")
 CATALOG_PEER_URL = os.environ.get("CATALOG_PEER_URL", "").rstrip("/")
+CATALOG_CACHE_URL = os.environ.get("CATALOG_CACHE_URL", "").rstrip("/")
 WRITE_LOCK = threading.Lock()
 
 if CATALOG_ROLE not in ("standalone", "primary", "backup"):
@@ -144,6 +145,7 @@ def query_by_item(item_id):
 def update_book(item_id):
     if CATALOG_ROLE == "backup":
         return jsonify(error="Updates require Catalog Primary"), 403
+    # Keep the lock until the backup and frontend confirm the update.
     with WRITE_LOCK:
         return execute_update(item_id)
 
@@ -199,7 +201,7 @@ def execute_update(item_id):
                 new_price_cents, new_quantity, synced = previous[3:]
             else:
                 if CATALOG_ROLE == "primary" and connection.execute(
-                    "SELECT 1 FROM catalog_operations WHERE synced = 0 LIMIT 1"
+                    "SELECT 1 FROM catalog_operations WHERE synced != 1 LIMIT 1"
                 ).fetchone():
                     return jsonify(error="A previous update is awaiting replication"), 503
 
@@ -218,6 +220,10 @@ def execute_update(item_id):
                     return jsonify(error="Stock exceeds supported limit"), 400
 
                 new_price_cents = old_price if price_cents is None else price_cents
+                if CATALOG_ROLE == "primary" and not notify_cache("/invalidate", item_id, operation_id):
+                    return jsonify(error="Cache invalidation unconfirmed; retry the same operation_id",
+                                   operation_id=operation_id), 503
+
                 synced = int(CATALOG_ROLE != "primary")
                 connection.execute(
                     "UPDATE books SET quantity = ?, price_cents = ? WHERE id = ?",
@@ -234,7 +240,7 @@ def execute_update(item_id):
                 "SELECT title, topic FROM books WHERE id = ?", (item_id,)
             ).fetchone()
 
-    if CATALOG_ROLE == "primary" and not synced:
+    if CATALOG_ROLE == "primary" and synced == 0:
         record = {
             "operation_id": operation_id,
             "item_id": item_id,
@@ -252,6 +258,20 @@ def execute_update(item_id):
         with closing(sqlite3.connect(DATABASE_PATH, timeout=15)) as connection:
             with connection:
                 connection.execute(
+                    "UPDATE catalog_operations SET synced = 2 WHERE operation_id = ?",
+                    (operation_id,),
+                )
+        synced = 2
+
+    # State 2 means both databases agree, but the frontend has not confirmed completion.
+    if CATALOG_ROLE == "primary" and synced == 2:
+        if not notify_cache("/update-complete", item_id, operation_id):
+            return jsonify(error="Replicas updated; cache completion unconfirmed. Retry the same operation_id.",
+                           operation_id=operation_id), 503
+
+        with closing(sqlite3.connect(DATABASE_PATH, timeout=15)) as connection:
+            with connection:
+                connection.execute(
                     "UPDATE catalog_operations SET synced = 1 WHERE operation_id = ?",
                     (operation_id,),
                 )
@@ -264,6 +284,20 @@ def execute_update(item_id):
 
 def valid_operation_id(value):
     return isinstance(value, str) and 0 < len(value.strip()) <= 128 and len(value) <= 128
+
+
+def notify_cache(endpoint, item_id, operation_id):
+    if not CATALOG_CACHE_URL:
+        return True
+    try:
+        response = requests.post(
+            CATALOG_CACHE_URL + endpoint,
+            json={"item_id": item_id, "operation_id": operation_id},
+            timeout=5,
+        )
+        return response.status_code == 200
+    except requests.RequestException:
+        return False
 
 
 def replicate_to_backup(record):
