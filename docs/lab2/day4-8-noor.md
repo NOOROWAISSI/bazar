@@ -41,7 +41,25 @@ From a fresh PowerShell terminal with no Catalog role variables set:
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-New tests cover real HTTP Catalog processes with temporary databases, racing for the last copy, concurrent duplicate IDs, simultaneous price and stock changes, cache callback failures and recovery, and round robin selection under threads. Existing Day 3 tests cover replication with test doubles. Run the complete suite and record actual results here. No new results have been measured yet.
+New tests cover real HTTP Catalog processes with temporary databases, racing for the last copy, concurrent duplicate IDs, simultaneous price and stock changes, cache callback failures and recovery, and round robin selection under threads. Existing Day 3 tests cover replication with test doubles. The complete suite ran locally on December 11, 2026, at commit b86dafe:
+
+```text
+Ran 36 tests in 14.657s
+
+OK
+```
+
+| Component | Passed |
+| --- | ---: |
+| Catalog | 3 |
+| Catalog replication | 7 |
+| Catalog concurrency (real HTTP processes) | 3 |
+| Client | 6 |
+| Load balancer | 3 |
+| Order (existing tests) | 14 |
+| Total | 36 |
+
+The real HTTP tests confirmed that only one of eight concurrent reservations succeeds when one copy remains, eight concurrent requests with the same operation ID apply only once, and concurrent price/stock changes leave both replicas identical. Round robin returned 50 selections per URL across 100 concurrent calls. Cache notification failure/recovery tests used test doubles; actual frontend cache integration remains pending. The full five-service purchase path and performance measurements remain to be verified.
 
 ## Performance experiments
 
