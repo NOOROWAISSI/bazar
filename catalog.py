@@ -203,7 +203,7 @@ def execute_update(item_id):
                 if CATALOG_ROLE == "primary" and connection.execute(
                     "SELECT 1 FROM catalog_operations WHERE synced != 1 LIMIT 1"
                 ).fetchone():
-                    return jsonify(error="A previous update is awaiting replication"), 503
+                    return jsonify(error="A previous update is awaiting completion"), 503
 
                 book = connection.execute(
                     "SELECT price_cents, quantity FROM books WHERE id = ?",
@@ -220,16 +220,14 @@ def execute_update(item_id):
                     return jsonify(error="Stock exceeds supported limit"), 400
 
                 new_price_cents = old_price if price_cents is None else price_cents
-                if CATALOG_ROLE == "primary" and not notify_cache("/invalidate", item_id, operation_id):
-                    return jsonify(error="Cache invalidation unconfirmed; retry the same operation_id",
-                                   operation_id=operation_id), 503
-
-                synced = int(CATALOG_ROLE != "primary")
-                connection.execute(
-                    "UPDATE books SET quantity = ?, price_cents = ? WHERE id = ?",
-                    (new_quantity, new_price_cents, item_id),
-                )
-                # Save the result in the same transaction as the stock change.
+                # Persist the intent first, so a lost invalidation reply is recoverable.
+                synced = -1 if CATALOG_ROLE == "primary" else 1
+                if CATALOG_ROLE == "standalone":
+                    connection.execute(
+                        "UPDATE books SET quantity = ?, price_cents = ? WHERE id = ?",
+                        (new_quantity, new_price_cents, item_id),
+                    )
+                # Store the planned values (or committed values in standalone mode).
                 connection.execute(
                     "INSERT INTO catalog_operations VALUES (?, ?, ?, ?, ?, ?, ?)",
                     (operation_id, item_id, delta, price_cents,
@@ -240,7 +238,30 @@ def execute_update(item_id):
                 "SELECT title, topic FROM books WHERE id = ?", (item_id,)
             ).fetchone()
 
+    invalidated = False
+    if CATALOG_ROLE == "primary" and synced == -1:
+        if not notify_cache("/invalidate", item_id, operation_id):
+            return jsonify(error="Cache invalidation unconfirmed; retry the same operation_id",
+                           operation_id=operation_id), 503
+        invalidated = True
+        with closing(sqlite3.connect(DATABASE_PATH, timeout=15)) as connection:
+            with connection:
+                connection.execute("BEGIN IMMEDIATE")
+                connection.execute(
+                    "UPDATE books SET quantity = ?, price_cents = ? WHERE id = ?",
+                    (new_quantity, new_price_cents, item_id),
+                )
+                connection.execute(
+                    "UPDATE catalog_operations SET synced = 0 WHERE operation_id = ?",
+                    (operation_id,),
+                )
+        synced = 0
+
     if CATALOG_ROLE == "primary" and synced == 0:
+        # Reassert the guard when recovering an unfinished replication.
+        if not invalidated and not notify_cache("/invalidate", item_id, operation_id):
+            return jsonify(error="Cache invalidation unconfirmed; retry the same operation_id",
+                           operation_id=operation_id), 503
         record = {
             "operation_id": operation_id,
             "item_id": item_id,
