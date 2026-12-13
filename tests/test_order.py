@@ -252,31 +252,13 @@ class OrderServiceTests(unittest.TestCase):
         self.assertEqual(self.books[7]["quantity"], 1)
 
     def test_failed_order_insert_attempts_stock_compensation(self):
-        class FailingConnection:
-            def __enter__(self):
-                return self
-
-            def __exit__(self, exception_type, exception, traceback):
-                return False
-
-            def execute(self, *_args):
-                raise sqlite3.OperationalError("simulated insert failure")
-
-            def close(self):
-                pass
-
-        with patch.object(
-            self.service.sqlite3, "connect", return_value=FailingConnection()
-        ):
-            response = self.client.post("/purchase/7")
+        self.fail_order_insertion()
+        response = self.client.post("/purchase/7")
 
         self.assertEqual(response.status_code, 500)
         self.assertIn("stock was restored", response.get_json()["error"])
         self.assertNotIn("order_id", response.get_json())
-        self.assertEqual(
-            self.patch_requests,
-            [(7, {"stock_delta": -1}), (7, {"stock_delta": 1})],
-        )
+        self.assertEqual(self.assert_compensation_operations(response), "failed")
         self.assertEqual(self.books[7]["quantity"], 1)
 
         with closing(sqlite3.connect(self.database_path)) as connection:
@@ -286,34 +268,52 @@ class OrderServiceTests(unittest.TestCase):
         self.assertEqual(order_count, 0)
 
     def test_failed_stock_compensation_returns_clear_error(self):
-        class FailingConnection:
-            def __enter__(self):
-                return self
-
-            def __exit__(self, exception_type, exception, traceback):
-                return False
-
-            def execute(self, *_args):
-                raise sqlite3.OperationalError("simulated insert failure")
-
-            def close(self):
-                pass
-
+        self.fail_order_insertion()
         self.books[7]["restore_status"] = 500
-        with patch.object(
-            self.service.sqlite3, "connect", return_value=FailingConnection()
-        ):
-            response = self.client.post("/purchase/7")
+        response = self.client.post("/purchase/7")
 
         self.assertEqual(response.status_code, 500)
         self.assertIn("stock restoration failed", response.get_json()["error"])
         self.assertIn("compensation_error", response.get_json())
         self.assertNotIn("order_id", response.get_json())
         self.assertEqual(self.books[7]["quantity"], 0)
-        self.assertEqual(
-            self.patch_requests,
-            [(7, {"stock_delta": -1}), (7, {"stock_delta": 1})],
-        )
+        self.assertEqual(self.assert_compensation_operations(response), "compensating")
+        with closing(sqlite3.connect(self.database_path)) as connection:
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM orders").fetchone()[0], 0)
+
+    def fail_order_insertion(self):
+        with closing(sqlite3.connect(self.database_path)) as connection:
+            with connection:
+                connection.execute("""CREATE TRIGGER fail_order BEFORE INSERT ON orders
+                    BEGIN SELECT RAISE(ABORT, 'simulated insert failure'); END""")
+
+    def assert_compensation_operations(self, response):
+        self.assertEqual(len(self.patch_requests), 2)
+        decrement, compensation = self.patch_requests
+        self.assertEqual([decrement[0], compensation[0]], [7, 7])
+        self.assertEqual([decrement[1]["stock_delta"], compensation[1]["stock_delta"]], [-1, 1])
+        self.assertEqual(set(decrement[1]), {"stock_delta", "operation_id"})
+        self.assertEqual(set(compensation[1]), {"stock_delta", "operation_id"})
+        self.assertNotEqual(decrement[1]["operation_id"], compensation[1]["operation_id"])
+        with closing(sqlite3.connect(self.database_path)) as connection:
+            row = connection.execute(
+                "SELECT operation_id, compensation_id, state FROM purchase_requests WHERE request_id=?",
+                (response.get_json()["request_id"],),
+            ).fetchone()
+        self.assertEqual(row[:2], (decrement[1]["operation_id"], compensation[1]["operation_id"]))
+        return row[2]
+
+    def test_identity_storage_failure_does_not_mutate_stock(self):
+        with closing(sqlite3.connect(self.database_path)) as connection:
+            with connection:
+                connection.execute("""CREATE TRIGGER fail_identity BEFORE INSERT ON purchase_requests
+                    BEGIN SELECT RAISE(ABORT, 'simulated identity failure'); END""")
+        response = self.client.post("/purchase/7", json={"request_id": "identity-failure"})
+        self.assertEqual(response.status_code, 500)
+        self.assertIn("Could not persist purchase identity", response.get_json()["error"])
+        self.assertEqual(response.get_json()["request_id"], "identity-failure")
+        self.assertEqual(self.patch_requests, [])
+        self.assertEqual(self.books[7]["quantity"], 1)
 
 
 if __name__ == "__main__":
