@@ -1,12 +1,14 @@
 """Order service with persistent SQLite storage."""
 
 import logging
+import math
 import os
 import sqlite3
 import threading
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
 import requests
 from flask import Flask, jsonify, request
@@ -64,6 +66,13 @@ def initialize_database():
             """)
 
 
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS purchase_requests (
+                    request_id TEXT PRIMARY KEY, item_id INTEGER NOT NULL,
+                    operation_id TEXT NOT NULL UNIQUE, compensation_id TEXT NOT NULL UNIQUE,
+                    state TEXT NOT NULL, order_id INTEGER, error TEXT, status INTEGER
+                )
+            """)
 @app.get("/health")
 def health():
     return jsonify(status="ok")
@@ -136,109 +145,184 @@ def replicate_to_backup(record):
 def purchase(item_id):
     if ORDER_ROLE == "backup":
         return jsonify(error="Purchases require Order Primary"), 403
+    if request.data:
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict) or set(data) != {"request_id"}:
+            return jsonify(error="Provide request_id as JSON"), 400
+        request_id = data["request_id"]
+        if not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 128:
+            return jsonify(error="Provide a valid request_id"), 400
+    else:
+        request_id = str(uuid4())
+    with PURCHASE_LOCK:
+        return execute_purchase(item_id, request_id)
 
-    if ORDER_ROLE == "primary":
-        with PURCHASE_LOCK:
-            return execute_purchase(item_id)
 
-    return execute_purchase(item_id)
+def purchase_error(message, status, request_id, operation_id=None, compensation_id=None, **extra):
+    payload = dict(error=message, request_id=request_id, **extra)
+    if operation_id:
+        payload["operation_id"] = operation_id
+    if compensation_id:
+        payload["compensation_id"] = compensation_id
+    return jsonify(payload), status
 
 
-def execute_purchase(item_id):
+def execute_purchase(item_id, request_id):
+    operation_id, compensation_id = str(uuid4()), str(uuid4())
     try:
-        book_response = requests.get(
-            f"{CATALOG_URL}/query/item/{item_id}", timeout=CATALOG_TIMEOUT
-        )
+        with closing(sqlite3.connect(DATABASE_PATH, timeout=15)) as connection:
+            with connection:
+                connection.execute("BEGIN IMMEDIATE")
+                row = connection.execute(
+                    "SELECT item_id, operation_id, compensation_id, state, order_id, error, status "
+                    "FROM purchase_requests WHERE request_id = ?", (request_id,)).fetchone()
+                if row:
+                    old_item, operation_id, compensation_id, state, order_id, error, status = row
+                    if old_item != item_id:
+                        return purchase_error("request_id already used for a different item", 409, request_id)
+                    if state in ("completed", "replication_pending"):
+                        record = connection.execute(
+                            "SELECT id, item_id, title, price, created_at FROM orders WHERE id = ?",
+                            (order_id,)).fetchone()
+                        if record is None:
+                            return purchase_error("Order record missing; manual recovery required", 500,
+                                                  request_id, operation_id, compensation_id)
+                    elif state == "failed":
+                        return purchase_error(error, status, request_id, operation_id, compensation_id)
+                    else:
+                        return purchase_error("Purchase outcome is unknown; manual recovery required; do not retry automatically",
+                                              503, request_id, operation_id, compensation_id)
+                else:
+                    if ORDER_ROLE == "primary" and connection.execute(
+                        "SELECT 1 FROM purchase_requests WHERE state = 'replication_pending' LIMIT 1"
+                    ).fetchone():
+                        return purchase_error("A previous order is awaiting replication", 503, request_id)
+                    connection.execute(
+                        "INSERT INTO purchase_requests (request_id, item_id, operation_id, compensation_id, state) "
+                        "VALUES (?, ?, ?, ?, 'started')", (request_id, item_id, operation_id, compensation_id))
+                    state = "started"
+    except (sqlite3.Error, OverflowError):
+        return purchase_error("Could not persist purchase identity", 500, request_id)
+
+    if state in ("completed", "replication_pending"):
+        return finish_order(record, state, request_id, operation_id, compensation_id)
+
+    def fail(message, status):
+        try:
+            with closing(sqlite3.connect(DATABASE_PATH, timeout=15)) as connection:
+                with connection:
+                    connection.execute("UPDATE purchase_requests SET state='failed', error=?, status=? WHERE request_id=?",
+                                       (message, status, request_id))
+        except sqlite3.Error:
+            return purchase_error("Could not persist purchase failure; manual recovery required", 500,
+                                  request_id, operation_id, compensation_id)
+        return purchase_error(message, status, request_id, operation_id, compensation_id)
+
+    try:
+        book_response = requests.get(f"{CATALOG_URL}/query/item/{item_id}", timeout=CATALOG_TIMEOUT)
     except requests.RequestException:
-        return jsonify(error="Catalog service unavailable"), 503
-
+        return fail("Catalog service unavailable", 503)
     if book_response.status_code == 404:
-        return jsonify(error="Book not found"), 404
+        return fail("Book not found", 404)
     if book_response.status_code != 200:
-        return jsonify(error="Catalog returned an unexpected response"), 502
-
+        return fail("Catalog returned an unexpected response", 502)
     try:
         book = book_response.json()
-        title = book["title"]
-        price = book["price"]
-        if (not isinstance(title, str) or not title
-                or isinstance(price, bool) or not isinstance(price, (int, float))):
+        title, price = book["title"], book["price"]
+        if (not isinstance(title, str) or not title or isinstance(price, bool)
+                or not isinstance(price, (int, float))):
             raise ValueError("Invalid book details")
     except (ValueError, KeyError, TypeError):
-        return jsonify(error="Catalog returned invalid book details"), 502
-
+        return fail("Catalog returned invalid book details", 502)
     try:
-        reservation = requests.patch(
-            f"{CATALOG_URL}/update/{item_id}",
-            json={"stock_delta": -1},
-            timeout=CATALOG_TIMEOUT,
-        )
+        reservation = requests.patch(f"{CATALOG_URL}/update/{item_id}",
+            json={"stock_delta": -1, "operation_id": operation_id}, timeout=CATALOG_TIMEOUT)
     except requests.RequestException:
-        return jsonify(
-            error="Catalog update outcome is unknown; do not retry automatically"
-        ), 503
-
-    if reservation.status_code == 409:
-        return jsonify(error="Insufficient stock"), 409
-    if reservation.status_code == 404:
-        return jsonify(error="Book not found"), 404
+        return purchase_error("Catalog update outcome is unknown; do not retry automatically", 503,
+                              request_id, operation_id, compensation_id)
+    if reservation.status_code in (404, 409):
+        try:
+            detail = reservation.json().get("error")
+        except (ValueError, AttributeError):
+            detail = None
+        if reservation.status_code == 404 and detail == "Book not found":
+            return fail("Book not found", 404)
+        if reservation.status_code == 409 and detail == "Insufficient stock":
+            return fail("Insufficient stock", 409)
     if reservation.status_code != 200:
-        return jsonify(
-            error="Catalog returned an unexpected response; purchase outcome may be unknown"
-        ), 502
+        return purchase_error("Catalog returned an unexpected response; purchase outcome may be unknown", 502,
+                              request_id, operation_id, compensation_id)
 
+    # The reservation can reflect a price change since the initial query.
+    # Older Catalog implementations omit price from this response.
+    try:
+        reservation_data = reservation.json()
+        if not isinstance(reservation_data, dict):
+            raise ValueError("Invalid reservation response")
+        if "price" in reservation_data:
+            reserved_price = reservation_data["price"]
+            if (type(reserved_price) not in (int, float)
+                    or not math.isfinite(reserved_price) or reserved_price < 0):
+                raise ValueError("Invalid reservation price")
+            price = reserved_price
+    except (ValueError, TypeError, OverflowError):
+        return purchase_error("Catalog reservation response is invalid; purchase outcome is unknown",
+                              502, request_id, operation_id, compensation_id)
     created_at = datetime.now(timezone.utc).isoformat()
     try:
         with closing(sqlite3.connect(DATABASE_PATH, timeout=15)) as connection:
             with connection:
                 cursor = connection.execute(
-                    """
-                    INSERT INTO orders (item_id, title, price, created_at)
-                    VALUES (?, ?, ?, ?)
-                    """,
-                    (item_id, title, price, created_at),
-                )
+                    "INSERT INTO orders (item_id, title, price, created_at) VALUES (?, ?, ?, ?)",
+                    (item_id, title, price, created_at))
                 order_id = cursor.lastrowid
+                state = "replication_pending" if ORDER_ROLE == "primary" else "completed"
+                connection.execute("UPDATE purchase_requests SET state=?, order_id=? WHERE request_id=?",
+                                   (state, order_id, request_id))
     except sqlite3.Error:
+        # Verify the transaction did not commit before attempting compensation.
         try:
-            compensation = requests.patch(
-                f"{CATALOG_URL}/update/{item_id}",
-                json={"stock_delta": 1},
-                timeout=CATALOG_TIMEOUT,
-            )
+            with closing(sqlite3.connect(DATABASE_PATH, timeout=15)) as connection:
+                saved = connection.execute("SELECT state FROM purchase_requests WHERE request_id=?",
+                                           (request_id,)).fetchone()
+        except sqlite3.Error:
+            return purchase_error("Order storage outcome unknown; manual recovery required", 500,
+                                  request_id, operation_id, compensation_id)
+        if saved != ("started",):
+            return purchase_error("Order storage outcome unknown; manual recovery required", 500,
+                                  request_id, operation_id, compensation_id)
+        try:
+            with closing(sqlite3.connect(DATABASE_PATH, timeout=15)) as connection:
+                with connection:
+                    connection.execute("UPDATE purchase_requests SET state='compensating' WHERE request_id=?", (request_id,))
+            compensation = requests.patch(f"{CATALOG_URL}/update/{item_id}",
+                json={"stock_delta": 1, "operation_id": compensation_id}, timeout=CATALOG_TIMEOUT)
             if compensation.status_code != 200:
                 raise RuntimeError(f"Catalog returned HTTP {compensation.status_code}")
-        except (requests.RequestException, RuntimeError) as error:
-            return jsonify(
-                error="Could not save the order and stock restoration failed",
-                compensation_error=str(error),
-            ), 500
-        return jsonify(error="Could not save the order; stock was restored"), 500
+        except (requests.RequestException, RuntimeError, sqlite3.Error) as error:
+            return purchase_error("Could not save the order and stock restoration failed", 500,
+                                  request_id, operation_id, compensation_id, compensation_error=str(error))
+        return fail("Could not save the order; stock was restored", 500)
+    return finish_order((order_id, item_id, title, price, created_at), state,
+                        request_id, operation_id, compensation_id)
 
-    if ORDER_ROLE == "primary":
-        record = {
-            "id": order_id,
-            "item_id": item_id,
-            "title": title,
-            "price": price,
-            "created_at": created_at,
-        }
 
+def finish_order(row, state, request_id, operation_id, compensation_id):
+    order_id, item_id, title, price, created_at = row
+    if state == "replication_pending":
+        record = dict(id=order_id, item_id=item_id, title=title, price=price, created_at=created_at)
         if not replicate_to_backup(record):
-            app.logger.error("Replication failed for order %s", order_id)
-            return jsonify(
-                error="Order saved on primary but replication is unconfirmed; do not retry automatically",
-                order_id=order_id,
-            ), 503
-
-    app.logger.info("bought book %s", title)
-    return jsonify(
-        order_id=order_id,
-        item=item_id,
-        title=title,
-        message="bought book " + title,
-    ), 201
-
+            return purchase_error("Order saved on primary but replication is unconfirmed; do not retry automatically",
+                                  503, request_id, operation_id, compensation_id, order_id=order_id)
+        try:
+            with closing(sqlite3.connect(DATABASE_PATH, timeout=15)) as connection:
+                with connection:
+                    connection.execute("UPDATE purchase_requests SET state='completed' WHERE request_id=?", (request_id,))
+        except sqlite3.Error:
+            return purchase_error("Order replicated but completion storage failed; repeat the same request explicitly",
+                                  503, request_id, operation_id, compensation_id, order_id=order_id)
+    return jsonify(order_id=order_id, item=item_id, title=title,
+                   message="bought book " + title, request_id=request_id), 201
 
 initialize_database()
 
