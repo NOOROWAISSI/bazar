@@ -8,12 +8,15 @@ Sara Abd Aldayem and Noor Owaissi
 The bookstore has five services communicating over HTTP/JSON. Clients contact one non-replicated frontend; its public and callback listeners run in the same process and share one cache. Catalog and Order each have a primary and a backup with separate SQLite databases. The same image and service code run on both replicas.
 
 ```text
- Clients -> Frontend / cache ---- reads ---> Catalog Primary <--> Catalog Backup
-                |     ^                       |
-                |     +-- invalidation -------+
-                +---- purchases ----------> Order Primary ---> Order Backup
-                                               |
-                                               +-- stock updates --> Catalog Primary
+ Clients -> Frontend / cache -- RR reads --> Catalog Primary --> Catalog Backup
+                |     ^                          |
+                |     +-- invalidation ----------+
+                +-- RR purchases --> Order Primary --> Order Backup (replication)
+                |                       ^    |
+                +-----------------------|----|------> Order Backup (ingress)
+                                        |    |              |
+                                        +----|--------------+ forward same ID
+                                             +--> Catalog Primary
 ```
 
 The frontend serves search, book information and purchase routes. In replicated mode, Catalog reads alternate across both replicas; item lookups first consult an in-memory cache containing the book ID, title, price, quantity and topic. Only valid successful item responses are cached. Purchases are never cached or automatically retried. Their ingress alternates between both Order replicas; Order Backup forwards the same request identity to Order Primary, the sole writer, which queries and updates Catalog Primary. Catalog writes synchronize with its backup; Order Primary sends the saved order to its backup before acknowledging success.
@@ -78,6 +81,6 @@ Possible improvements include durable frontend guards and startup reconciliation
 
 ## Measurements and attribution
 
-The recorded native run before the Order ingress change used disposable databases and real HTTP services. These are historical baseline results; rerun the experiments after the new routing change before producing the final PDF. Warm cached lookups averaged 13.085 ms versus 36.870 ms with caching disabled; purchases averaged 245.555 ms and 200.029 ms respectively. Twenty updates averaged 108.539 ms with callbacks versus 85.574 ms without. Ten real update–miss–hit sequences returned fresh replicated data; the first lookup after each update averaged 36.278 ms. These are small sequential local runs, not a capacity study. The detailed tables, raw measurements, plots and limitations are in `docs/lab2/measurements/submission-results.md`.
+The December 17 run after Order ingress balancing used disposable databases and five real native services. All 280 timed requests succeeded. Warm cached lookups averaged 14.888 ms versus 42.340 ms with caching disabled; purchases averaged 199.749 ms and 226.753 ms respectively. Twenty updates averaged 94.833 ms with callbacks versus 65.800 ms without. Ten real update–miss–hit sequences returned fresh replicated data; the first lookup after each update averaged 41.396 ms. These are small sequential local runs, not a capacity study; purchase timing differences are not evidence of a causal cache benefit. See `docs/lab2/measurements/order-balanced-results.md` for the updated summary. The raw CSV is pending upload.
 
 Noor implemented Catalog primary/backup synchronization, the Catalog callback sender and operation protocol, the round-robin utility, Catalog tests and write benchmark. Sara implemented Order replication and purchase identities, frontend cache and invalidation receiver, routing integration, read benchmark, five-service deployment and integration verification. Both contributors' existing detailed reports remain available in `docs/lab2/`.
