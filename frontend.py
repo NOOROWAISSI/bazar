@@ -9,12 +9,44 @@ from urllib.request import Request, urlopen
 
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
+from cache import BookCache
 
 
 app = Flask(__name__)
 app.logger.setLevel(logging.INFO)
 CATALOG_URL = os.environ.get("CATALOG_URL", "http://127.0.0.1:5001").rstrip("/")
 ORDER_URL = os.environ.get("ORDER_URL", "http://127.0.0.1:5002").rstrip("/")
+book_cache = BookCache(enabled=os.environ.get("CACHE_ENABLED", "true").lower() in ("1", "true", "yes"))
+
+
+def callback_data():
+    data = request.get_json(silent=True)
+    if (not isinstance(data, dict) or set(data) != {"item_id", "operation_id"}
+            or type(data["item_id"]) is not int or data["item_id"] <= 0
+            or not isinstance(data["operation_id"], str)
+            or not data["operation_id"].strip() or len(data["operation_id"]) > 128):
+        return None
+    return data
+
+
+@app.post("/invalidate")
+def invalidate():
+    data = callback_data()
+    if data is None:
+        return jsonify(error="Invalid callback"), 400
+    if not book_cache.invalidate(data["item_id"], data["operation_id"]):
+        return jsonify(error="Conflicting update"), 409
+    return jsonify(status="invalidated"), 200
+
+
+@app.post("/update-complete")
+def update_complete():
+    data = callback_data()
+    if data is None:
+        return jsonify(error="Invalid callback"), 400
+    if not book_cache.complete(data["item_id"], data["operation_id"]):
+        return jsonify(error="Unknown or conflicting update"), 409
+    return jsonify(status="complete"), 200
 
 
 def forward_request(url, method="GET"):
@@ -45,7 +77,13 @@ def search(topic):
 
 @app.get("/info/<int:item_id>")
 def info(item_id):
-    return forward_request(f"{CATALOG_URL}/query/item/{item_id}")
+    _, generation, guarded = book_cache.lookup(item_id)
+    if guarded:
+        return jsonify(error="Item update in progress; retry later"), 503
+    response = forward_request(f"{CATALOG_URL}/query/item/{item_id}")
+    if not book_cache.is_current(item_id, generation):
+        return jsonify(error="Item changed during read; retry later"), 503
+    return response
 
 
 @app.post("/purchase/<int:item_id>")

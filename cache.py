@@ -35,6 +35,10 @@ class BookCache:
                 self._entries[item_id] = deepcopy(value)
             return True
 
+    def is_current(self, item_id, generation):
+        with self._lock:
+            return item_id not in self._active and self._generations.get(item_id, 0) == generation
+
     def evict(self, item_id):
         with self._lock:
             self._entries.pop(item_id, None)
