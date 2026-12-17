@@ -23,4 +23,4 @@ Both purchase runs finished with zero stock and ten matching orders. All ten upd
 - Docker regression at a02c343: 8/8 purchases (HTTP 201), 0.609 seconds total, 4 primary ingress and 4 backup ingress, 8 matching order rows, stock 2 on each Catalog, 8 completed purchase identities, public callback HTTP 404. The script also checked that public backup replication is inaccessible.
 - Primary remains the sole writer. The result proves distribution of incoming purchase requests, not independent execution or failover.
 
-Raw samples and an updated plot/PDF must be committed before final packaging. No individual timings have been reconstructed from averages.
+[Updated performance chart](order-balanced-performance.svg) and [final design PDF](../../lab2-design.pdf) are committed. Raw samples remain pending upload from Noor's laptop. No individual timings have been reconstructed from averages.
