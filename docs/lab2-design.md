@@ -16,7 +16,7 @@ The bookstore has five services communicating over HTTP/JSON. Clients contact on
                                                +-- stock updates --> Catalog Primary
 ```
 
-The frontend serves search, book information and purchase routes. In replicated mode, Catalog reads alternate across both replicas; item lookups first consult an in-memory cache containing the book ID, title, price, quantity and topic. Only valid successful item responses are cached. Purchases are never cached or automatically retried. They go to Order Primary, which queries and updates Catalog Primary. Catalog writes synchronize with its backup; Order Primary sends the saved order to its backup before acknowledging success.
+The frontend serves search, book information and purchase routes. In replicated mode, Catalog reads alternate across both replicas; item lookups first consult an in-memory cache containing the book ID, title, price, quantity and topic. Only valid successful item responses are cached. Purchases are never cached or automatically retried. Their ingress alternates between both Order replicas; Order Backup forwards the same request identity to Order Primary, the sole writer, which queries and updates Catalog Primary. Catalog writes synchronize with its backup; Order Primary sends the saved order to its backup before acknowledging success.
 
 ## Replication and consistency
 
@@ -30,7 +30,7 @@ For a purchase, Order Primary records a request ID and distinct stable Catalog r
 
 Each invalidation evicts the item, advances its generation once per operation and activates a guard before acknowledgment. Reads during an update return retryable HTTP 503. A response from a Catalog read that crosses a generation change is rejected rather than cached. A cache hit is accepted only after a locked generation and guard check; an invalidation after this acceptance point may overlap response delivery. Completion releases only the matching guard, and repeated callbacks are idempotent. The cache lock is never held while awaiting a backend HTTP request. These guards remain active when cache storage is disabled.
 
-In Docker, public requests use port 5000. An internal-only callback listener on port 5005 has a separate Waitress worker pool in the same frontend process. This prevents public workers waiting for purchases from occupying callback capacity. The internal port is not published to the host; the Compose network is assumed trusted. Both listeners share one cache, generation map and guard map.
+In Docker, public requests use port 5000. An internal-only callback listener on port 5005 has a separate Waitress worker pool in the same frontend process. This prevents public workers waiting for purchases from occupying callback capacity. The internal port is not published to the host; the Compose network is assumed trusted. Both listeners share one cache, generation map and guard map. Order Backup similarly uses a separate internal replication worker pool on port 5006, avoiding a circular wait when its public workers are forwarding purchases to Primary.
 
 | Service | Default port | Storage |
 | --- | --- | --- |
@@ -70,7 +70,7 @@ The CLI generates and displays a purchase request ID; reuse it only for an expli
 
 ## Design tradeoffs and recovery
 
-One writer per backend avoids multi-primary conflicts and makes a fixed operation order straightforward. Catalog reads are balanced, but Order purchases are intentionally routed only to the primary. The assignment's requirement to send incoming requests to replicas makes Order load-balancing compliance unresolved. A backup could forward requests to the primary while preserving one writer, but that would distribute ingress rather than write execution and requires separate worker capacity and failure tests. It is not implemented.
+One writer per backend avoids multi-primary conflicts and makes a fixed operation order straightforward. Catalog reads and Order purchase ingress are balanced. Backup forwards purchases to the primary without local execution; the primary deduplicates by request ID and remains the sole writer. This distributes incoming requests, not write execution. Verification on this branch is pending; confirm that ingress balancing meets the exact assignment wording.
 
 There is no automatic failover, full resynchronization, or consensus. Both Catalog databases must start with matching data. A frontend restart during an unfinished write loses its in-memory guards: stop traffic, inspect pending operation states, and reconcile replicas before serving reads. Restore failed components and repeat the same Catalog operation ID and payload when the documented Catalog protocol calls for it. For an Order replication-pending record, explicitly repeat the same purchase ID after restoring the backup. Do not blindly repeat uncertain stock operations. Internal endpoints assume a trusted network and are not authenticated. Completed callback-operation identities are kept without a bound, preserving idempotency at the cost of growing memory.
 
@@ -78,6 +78,6 @@ Possible improvements include durable frontend guards and startup reconciliation
 
 ## Measurements and attribution
 
-The final native run used disposable databases and real HTTP services. Warm cached lookups averaged 13.085 ms versus 36.870 ms with caching disabled; purchases averaged 245.555 ms and 200.029 ms respectively. Twenty updates averaged 108.539 ms with callbacks versus 85.574 ms without. Ten real update–miss–hit sequences returned fresh replicated data; the first lookup after each update averaged 36.278 ms. These are small sequential local runs, not a capacity study. The detailed tables, raw measurements, plots and limitations are in `docs/lab2/measurements/submission-results.md`.
+The recorded native run before the Order ingress change used disposable databases and real HTTP services. These are historical baseline results; rerun the experiments after the new routing change before producing the final PDF. Warm cached lookups averaged 13.085 ms versus 36.870 ms with caching disabled; purchases averaged 245.555 ms and 200.029 ms respectively. Twenty updates averaged 108.539 ms with callbacks versus 85.574 ms without. Ten real update–miss–hit sequences returned fresh replicated data; the first lookup after each update averaged 36.278 ms. These are small sequential local runs, not a capacity study. The detailed tables, raw measurements, plots and limitations are in `docs/lab2/measurements/submission-results.md`.
 
 Noor implemented Catalog primary/backup synchronization, the Catalog callback sender and operation protocol, the round-robin utility, Catalog tests and write benchmark. Sara implemented Order replication and purchase identities, frontend cache and invalidation receiver, routing integration, read benchmark, five-service deployment and integration verification. Both contributors' existing detailed reports remain available in `docs/lab2/`.
