@@ -194,9 +194,14 @@ def execute_purchase(item_id, request_id):
                                               503, request_id, operation_id, compensation_id)
                 else:
                     if ORDER_ROLE == "primary" and connection.execute(
-                        "SELECT 1 FROM purchase_requests WHERE state = 'replication_pending' LIMIT 1"
+                        "SELECT 1 FROM purchase_requests "
+                        "WHERE state IN ('started', 'compensating', 'replication_pending') LIMIT 1"
                     ).fetchone():
-                        return purchase_error("A previous order is awaiting replication", 503, request_id)
+                        return purchase_error(
+                            "A previous purchase has unresolved processing; manual recovery is required",
+                            503,
+                            request_id,
+                        )
                     connection.execute(
                         "INSERT INTO purchase_requests (request_id, item_id, operation_id, compensation_id, state) "
                         "VALUES (?, ?, ?, ?, 'started')", (request_id, item_id, operation_id, compensation_id))

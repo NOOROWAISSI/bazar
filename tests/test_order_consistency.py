@@ -55,16 +55,24 @@ class OrderConsistencyTests(unittest.TestCase):
         self.assertEqual(self.buy("two").status_code, 503)
         self.replication.return_value = True
         self.assertEqual(self.buy().status_code, 201)
+        self.assertEqual(self.patch.call_count, 1)
         self.assertEqual(self.buy("two").status_code, 201)
         self.assertEqual(self.patch.call_count, 2)
+        decrement_ids = [call.kwargs["json"]["operation_id"] for call in self.patch.call_args_list]
+        self.assertNotEqual(decrement_ids[0], decrement_ids[1])
+        self.assertTrue(all(call.kwargs["json"]["stock_delta"] == -1
+                            for call in self.patch.call_args_list))
 
     def test_ambiguous_outcome_preserves_operation_and_never_retries(self):
         self.patch.side_effect = requests.Timeout()
         first = self.buy()
         second = self.buy()
+        newer = self.buy("new-request")
         self.assertEqual(first.status_code, 503)
         self.assertEqual(second.status_code, 503)
+        self.assertEqual(newer.status_code, 503)
         self.assertEqual(first.get_json()["operation_id"], second.get_json()["operation_id"])
+        self.assertEqual(first.get_json()["request_id"], "one")
         self.assertEqual(self.patch.call_args.kwargs["json"]["operation_id"], first.get_json()["operation_id"])
         self.assertEqual(self.patch.call_count, 1)
 
@@ -89,6 +97,11 @@ class OrderConsistencyTests(unittest.TestCase):
         ]
         for index, response in enumerate(cases):
             with self.subTest(index=index):
+                # Each malformed response leaves a deliberately unresolved purchase.
+                # Give every case its own database so that the primary guard does
+                # not prevent the next case from reaching the Catalog response.
+                self.order.DATABASE_PATH = Path(self.temp.name) / f"malformed-{index}.db"
+                self.order.initialize_database()
                 self.patch.reset_mock()
                 self.replication.reset_mock()
                 self.patch.return_value = response
@@ -151,6 +164,11 @@ class OrderConsistencyTests(unittest.TestCase):
         self.assertEqual([p["stock_delta"] for p in payloads], [-1, 1])
         self.assertNotEqual(payloads[0]["operation_id"], payloads[1]["operation_id"])
         self.assertEqual(payloads[1]["operation_id"], result.get_json()["compensation_id"])
+        with closing(sqlite3.connect(self.order.DATABASE_PATH)) as db:
+            stored = db.execute(
+                "SELECT operation_id, compensation_id, state FROM purchase_requests WHERE request_id='one'"
+            ).fetchone()
+        self.assertEqual(stored, (payloads[0]["operation_id"], payloads[1]["operation_id"], "failed"))
         self.assertEqual(self.buy().status_code, 500)
         self.assertEqual(self.patch.call_count, 2)
 
