@@ -41,15 +41,19 @@ def main():
         def purchase(index):
             barrier.wait(timeout=10)
             response = requests.post(base + '/purchase/1', json={'request_id': f'docker-concurrent-{index}'}, timeout=30)
-            return response.status_code, response.json()
+            return response.status_code, response.json(), response.headers.get('X-Order-Ingress')
         start = time.monotonic()
         with ThreadPoolExecutor(max_workers=8) as pool:
             results = list(pool.map(purchase, range(8)))
         elapsed = time.monotonic() - start
         assert elapsed < 30, elapsed
-        assert all(status == 201 for status, _ in results), results
-        assert {body['request_id'] for _, body in results} == {f'docker-concurrent-{i}' for i in range(8)}
-        assert len({body['order_id'] for _, body in results}) == 8
+        assert all(status == 201 for status, _, _ in results), results
+        ingress = [role for _, _, role in results]
+        assert ingress.count('primary') == ingress.count('backup') == 4, ingress
+        assert {body['request_id'] for _, body, _ in results} == {f'docker-concurrent-{i}' for i in range(8)}
+        assert len({body['order_id'] for _, body, _ in results}) == 8
+        public_backup = 'http://127.0.0.1:' + env['ORDER_BACKUP_PORT']
+        assert requests.post(public_backup + '/internal/replicate/order', json={}, timeout=5).status_code == 404
         books_a = database('catalog-primary', '/data/catalog.db', 'SELECT * FROM books ORDER BY id')
         books_b = database('catalog-backup', '/data/catalog.db', 'SELECT * FROM books ORDER BY id')
         assert books_a == books_b and books_a[0][-1] == 2, (books_a, books_b)
@@ -59,7 +63,8 @@ def main():
         assert orders_a == orders_b and len(orders_a) == 8
         assert states == [['completed', 8]], states
         print(json.dumps({'requests': 8, 'statuses': [x[0] for x in results],
-                          'elapsed_seconds': round(elapsed, 3), 'stock_on_both': 2,
+                          'elapsed_seconds': round(elapsed, 3), 'primary_ingress': ingress.count('primary'),
+                          'backup_ingress': ingress.count('backup'), 'stock_on_both': 2,
                           'orders_on_both': 8, 'purchase_states': states,
                           'public_callback_status': 404}, indent=2))
     finally:
