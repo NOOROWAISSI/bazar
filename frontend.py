@@ -7,6 +7,7 @@ import os
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
+from uuid import uuid4
 
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
@@ -145,8 +146,20 @@ def purchase(item_id):
         request_id = data["request_id"]
         if not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 128:
             return jsonify(error="Provide a valid request_id"), 400
-        return forward_request(f"{order_url()}/purchase/{item_id}", method="POST", body=body)
-    return forward_request(f"{order_url()}/purchase/{item_id}", method="POST")
+    elif REPLICATED_MODE:
+        # Assign an ID before selecting ingress, so unknown outcomes are traceable.
+        request_id = str(uuid4())
+        body = json.dumps({"request_id": request_id}).encode("utf-8")
+    else:
+        return forward_request(f"{order_url()}/purchase/{item_id}", method="POST")
+
+    response, status = forward_request(f"{order_url()}/purchase/{item_id}", method="POST", body=body)
+    if status >= 500:
+        payload = response.get_json()
+        if isinstance(payload, dict) and "request_id" not in payload:
+            payload["request_id"] = request_id
+            response.set_data(json.dumps(payload))
+    return response, status
 
 
 @app.errorhandler(HTTPException)
