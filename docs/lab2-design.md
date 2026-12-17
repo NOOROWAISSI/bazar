@@ -1,0 +1,83 @@
+# Bazar Lab 2 — Unified design
+
+Distributed Operating Systems · Fall 2026
+Sara Abd Aldayem and Noor Owaissi
+
+## Architecture and request flow
+
+The bookstore has five services communicating over HTTP/JSON. Clients contact one non-replicated frontend; its public and callback listeners run in the same process and share one cache. Catalog and Order each have a primary and a backup with separate SQLite databases. The same image and service code run on both replicas.
+
+```text
+ Clients -> Frontend / cache ---- reads ---> Catalog Primary <--> Catalog Backup
+                |     ^                       |
+                |     +-- invalidation -------+
+                +---- purchases ----------> Order Primary ---> Order Backup
+                                               |
+                                               +-- stock updates --> Catalog Primary
+```
+
+The frontend serves search, book information and purchase routes. In replicated mode, Catalog reads alternate across both replicas; item lookups first consult an in-memory cache containing the book ID, title, price, quantity and topic. Only valid successful item responses are cached. Purchases are never cached or automatically retried. They go to Order Primary, which queries and updates Catalog Primary. Catalog writes synchronize with its backup; Order Primary sends the saved order to its backup before acknowledging success.
+
+## Replication and consistency
+
+Catalog Primary serializes writes and persists an operation ID, requested change and synchronization state. It asks the frontend to invalidate the relevant item before changing the book row, applies the update, replicates it to Catalog Backup, then signals completion. Reusing the same operation ID and payload resumes or returns the original operation; a conflicting payload is rejected. Direct writes to the backup are rejected. The primary blocks later writes while an earlier operation is unresolved.
+
+For a purchase, Order Primary records a request ID and distinct stable Catalog reservation and compensation IDs before decrementing stock. Repeated completed requests with the same ID return the same receipt; the ID cannot be reused for another item. The primary saves an order and its state atomically, then replicates the record. If replication is unconfirmed, the same request can be explicitly resumed after restoring the backup. Ambiguous stock operations require manual reconciliation rather than blind retries. Purchase identity records are held only by the primary, not replicated to Order Backup.
+
+<!-- PAGE BREAK -->
+
+## Cache, guards and deployment
+
+Each invalidation evicts the item, advances its generation once per operation and activates a guard before acknowledgment. Reads during an update return retryable HTTP 503. A response from a Catalog read that crosses a generation change is rejected rather than cached. A cache hit is accepted only after a locked generation and guard check; an invalidation after this acceptance point may overlap response delivery. Completion releases only the matching guard, and repeated callbacks are idempotent. The cache lock is never held while awaiting a backend HTTP request. These guards remain active when cache storage is disabled.
+
+In Docker, public requests use port 5000. An internal-only callback listener on port 5005 has a separate Waitress worker pool in the same frontend process. This prevents public workers waiting for purchases from occupying callback capacity. The internal port is not published to the host; the Compose network is assumed trusted. Both listeners share one cache, generation map and guard map.
+
+| Service | Default port | Storage |
+| --- | --- | --- |
+| Frontend | 5000; callback 5005 internal | in memory |
+| Catalog primary / backup | 5001 / 5003 | separate SQLite volumes |
+| Order primary / backup | 5002 / 5004 | separate SQLite volumes |
+
+## Run and verify
+
+Install Docker Desktop, then from the repository:
+
+```text
+docker compose -f compose.lab2.yaml -p bazar-lab2 up --build -d --wait
+docker compose -f compose.lab2.yaml -p bazar-lab2 ps
+python client.py search "distributed systems"
+python client.py info 5
+python client.py purchase 5
+python client.py purchase 5 --request-id EXISTING-REQUEST-ID
+```
+
+Run tests in PowerShell with installed dependencies and fresh temporary database paths:
+
+```text
+python -m pip install -r requirements.txt
+$d = Join-Path $env:TEMP ('bazar-' + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $d | Out-Null
+$env:CATALOG_DATABASE_PATH = Join-Path $d 'catalog.db'
+$env:ORDER_DATABASE_PATH = Join-Path $d 'order.db'
+$env:CATALOG_ROLE = 'standalone'; $env:ORDER_ROLE = 'standalone'
+$env:CATALOG_CACHE_URL = ''
+python -B -m unittest discover -s tests -v
+```
+
+The CLI generates and displays a purchase request ID; reuse it only for an explicit recovery attempt after inspecting an uncertain outcome. It does not automatically retry. Use a fresh Compose project name for disposable experiments. The four named volumes are project-scoped; `docker compose -f compose.lab2.yaml -p bazar-lab2 down` removes containers and network while retaining volumes. The separate `compose.yaml` retains the Lab 1 configuration. Native startup, environment variables and recovery instructions are in `docs/lab2/sara-final-report.md`.
+
+<!-- PAGE BREAK -->
+
+## Design tradeoffs and recovery
+
+One writer per backend avoids multi-primary conflicts and makes a fixed operation order straightforward. Catalog reads are balanced, but Order purchases are intentionally routed only to the primary. The assignment's requirement to send incoming requests to replicas makes Order load-balancing compliance unresolved. A backup could forward requests to the primary while preserving one writer, but that would distribute ingress rather than write execution and requires separate worker capacity and failure tests. It is not implemented.
+
+There is no automatic failover, full resynchronization, or consensus. Both Catalog databases must start with matching data. A frontend restart during an unfinished write loses its in-memory guards: stop traffic, inspect pending operation states, and reconcile replicas before serving reads. Restore failed components and repeat the same Catalog operation ID and payload when the documented Catalog protocol calls for it. For an Order replication-pending record, explicitly repeat the same purchase ID after restoring the backup. Do not blindly repeat uncertain stock operations. Internal endpoints assume a trusted network and are not authenticated. Completed callback-operation identities are kept without a bound, preserving idempotency at the cost of growing memory.
+
+Possible improvements include durable frontend guards and startup reconciliation; a persistent, bounded idempotency ledger with safe retention; explicit health-aware admission and end-to-end deadlines; and a consensus-backed log or equivalent coordinated protocol before enabling multi-writer failover. Such changes require failure and concurrency tests rather than merely rotating purchase destinations.
+
+## Measurements and attribution
+
+The final native run used disposable databases and real HTTP services. Warm cached lookups averaged 13.085 ms versus 36.870 ms with caching disabled; purchases averaged 245.555 ms and 200.029 ms respectively. Twenty updates averaged 108.539 ms with callbacks versus 85.574 ms without. Ten real update–miss–hit sequences returned fresh replicated data; the first lookup after each update averaged 36.278 ms. These are small sequential local runs, not a capacity study. The detailed tables, raw measurements, plots and limitations are in `docs/lab2/measurements/submission-results.md`.
+
+Noor implemented Catalog primary/backup synchronization, the Catalog callback sender and operation protocol, the round-robin utility, Catalog tests and write benchmark. Sara implemented Order replication and purchase identities, frontend cache and invalidation receiver, routing integration, read benchmark, five-service deployment and integration verification. Both contributors' existing detailed reports remain available in `docs/lab2/`.
