@@ -1,6 +1,6 @@
 # Order-balanced implementation — final measurement summary
 
-Measured by Noor on December 17, 2026, on Windows, at commit d35b0c7. The native experiment harness launched five services with separate temporary SQLite databases. All 280 timed requests succeeded. These are the console-reported averages, rounded to three decimal places; the new per-request CSV has been generated on Noor's laptop but is not yet uploaded. The earlier submission CSV and plot in this directory describe the previous implementation, not this run.
+Measured by Noor on December 17, 2026, on Windows, at commit d35b0c7. The native experiment harness launched five services with separate temporary SQLite databases. All 280 timed requests succeeded. These averages, rounded to three decimal places, were independently recalculated from the [280 original per-request measurements](order-balanced-raw.csv) uploaded at commit 14c8382. Every HTTP status matches its expected success code. The earlier submission CSV and plot in this directory describe the previous implementation, not this run.
 
 | Experiment | Success / attempts | Mean (ms) |
 | --- | ---: | ---: |
@@ -23,4 +23,4 @@ Both purchase runs finished with zero stock and ten matching orders. All ten upd
 - Docker regression at a02c343: 8/8 purchases (HTTP 201), 0.609 seconds total, 4 primary ingress and 4 backup ingress, 8 matching order rows, stock 2 on each Catalog, 8 completed purchase identities, public callback HTTP 404. The script also checked that public backup replication is inaccessible.
 - Primary remains the sole writer. The result proves distribution of incoming purchase requests, not independent execution or failover.
 
-[Updated performance chart](order-balanced-performance.svg) and [final design PDF](../../lab2-design.pdf) are committed. Raw samples remain pending upload from Noor's laptop. No individual timings have been reconstructed from averages.
+[Updated performance chart](order-balanced-performance.svg) and [final design PDF](../../lab2-design.pdf) are committed. The [raw samples](order-balanced-raw.csv) are committed and verified. No individual timings have been reconstructed from averages.
