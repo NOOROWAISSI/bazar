@@ -11,7 +11,7 @@ This branch is based on lab2-sara, which already includes lab2-noor. It changes 
 
 ## Validation
 
-The prior 66/68-test outputs and performance data describe the earlier implementation. New checks have been added, but no new results have been verified yet. Run from a fresh terminal with temporary database paths:
+The prior 66/68-test outputs and performance data describe the earlier implementation. On December 17, 2026, Noor ran the complete native suite on Windows at the Order balancing branch (0a16604): all 74 tests passed in 52.072 seconds. Real five-service tests verified alternating Order ingress, cross-ingress deduplication, primary interruption, replica equality and cache recovery. The Docker verification attempt stopped at Compose startup (exit 1); cleanup also returned exit 1. Compose stderr was not printed, so the root cause is not established. Docker and updated performance results remain pending. Run from a fresh terminal with temporary database paths:
 
 ```powershell
 $d = Join-Path $env:TEMP ('bazar-tests-' + [guid]::NewGuid())
