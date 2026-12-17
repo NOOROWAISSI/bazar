@@ -22,7 +22,7 @@ ORDER_URL = os.environ.get("ORDER_URL", "http://127.0.0.1:5002").rstrip("/")
 book_cache = BookCache(enabled=os.environ.get("CACHE_ENABLED", "false").lower() in ("1", "true", "yes"))
 REPLICATED_MODE = os.environ.get("REPLICATED_MODE", "false").lower() in ("1", "true", "yes")
 READ_TIMEOUT = 5
-PURCHASE_TIMEOUT = 180
+PURCHASE_TIMEOUT = 200
 
 
 def catalog_url():
@@ -30,7 +30,7 @@ def catalog_url():
 
 
 def order_url():
-    return load_balancer.order_primary() if REPLICATED_MODE else ORDER_URL
+    return load_balancer.next_order() if REPLICATED_MODE else ORDER_URL
 
 
 @app.get("/cache/stats")
@@ -88,7 +88,11 @@ def forward_request(url, method="GET", body=None):
             response = error
         with response:
             payload = json.load(response)
-            return jsonify(payload), response.status
+            result = jsonify(payload)
+            ingress = getattr(response, "headers", {}).get("X-Order-Ingress")
+            if method == "POST" and ingress in ("primary", "backup", "standalone"):
+                result.headers["X-Order-Ingress"] = ingress
+            return result, response.status
     except (ValueError, UnicodeError):
         return jsonify(error="Backend returned an invalid JSON response"), 502
     except (URLError, TimeoutError, OSError):
