@@ -1,4 +1,6 @@
-# Final implementation: required experiments
+# Previous implementation: required experiments (historical)
+
+For measurements after Order ingress balancing, see [the updated results](order-balanced-results.md). The raw CSV and plot linked below are historical until the new files are uploaded.
 
 Run on December 17, 2026 against implementation `e6dedc1`, using the installed Python 3.13 on Windows and five native Flask processes. Every cluster used fresh temporary SQLite files and random loopback ports; the integration harness uses two local read proxies between the frontend and Catalogs. Runs were sequential, not randomized. They are small local samples and are not a production capacity study. The earlier results and implementation labels remain in [results.md](results.md).
 
