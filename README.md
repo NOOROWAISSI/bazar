@@ -1,3 +1,52 @@
+# Bazar.com — Lab 2
+
+Distributed and Operating Systems · Fall 2026
+
+Noor Owaissi and Sara Abd Aldayem
+
+## Lab 2 submission
+
+- [Design report (PDF)](docs/lab2-design.pdf)
+- [Design source](docs/lab2-design.md)
+- [Final measured results](docs/lab2/measurements/order-balanced-results.md)
+- [Order load balancing and verification](docs/lab2/order-ingress-balancing.md)
+- [Assignment compliance review](docs/lab2/assignment-compliance.md)
+
+The Lab 2 implementation consists of one frontend, two Catalog replicas and two Order replicas. Catalog reads and Order purchase ingress use round robin; the Order backup forwards purchase requests to the primary, which remains the sole writer. Cache invalidation guards and synchronous replication preserve consistency during normal operation.
+
+### Run Lab 2
+
+```powershell
+git clone -b lab2-order-balancing https://github.com/NOOROWAISSI/bazar.git
+cd bazar
+docker compose -f compose.lab2.yaml -p bazar-lab2 up --build -d --wait
+python -m pip install -r requirements.txt
+python client.py search "distributed systems"
+python client.py info 5
+python client.py purchase 5
+```
+
+### Verification
+
+Recorded on December 17, 2026: 74/74 native tests, 8/8 concurrent Docker purchases (four entering each Order replica), and 280/280 measured requests. The report and measurement summary explain the scope and limitations. Use fresh disposable databases for tests.
+
+```powershell
+$d = Join-Path $env:TEMP ('bazar-tests-' + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $d | Out-Null
+$env:CATALOG_DATABASE_PATH = Join-Path $d 'catalog.db'
+$env:ORDER_DATABASE_PATH = Join-Path $d 'order.db'
+$env:CATALOG_ROLE = 'standalone'
+$env:ORDER_ROLE = 'standalone'
+$env:CATALOG_CACHE_URL = ''
+python -B -m unittest discover -s tests -v
+python verify_docker_concurrency.py
+python -B verify_lab2_submission.py
+```
+
+The final benchmark overwrites its working raw CSV; preserve any historical samples first. The original Lab 1 instructions are retained below.
+
+---
+
 # Bazar.com
 
 Distributed and Operating Systems - Lab 1
