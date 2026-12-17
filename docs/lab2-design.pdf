@@ -1,118 +1,213 @@
 %PDF-1.4
-%“Œ‹ž ReportLab Generated PDF document (opensource)
 1 0 obj
-<<
-/F1 2 0 R /F2 3 0 R /F3 4 0 R
->>
+<< /Type /Catalog /Pages 2 0 R >>
 endobj
 2 0 obj
-<<
-/BaseFont /Helvetica /Encoding /WinAnsiEncoding /Name /F1 /Subtype /Type1 /Type /Font
->>
+<< /Type /Pages /Count 3 /Kids [5 0 R 7 0 R 9 0 R] >>
 endobj
 3 0 obj
-<<
-/BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding /Name /F2 /Subtype /Type1 /Type /Font
->>
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
 endobj
 4 0 obj
-<<
-/BaseFont /Courier /Encoding /WinAnsiEncoding /Name /F3 /Subtype /Type1 /Type /Font
->>
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
 endobj
 5 0 obj
-<<
-/Contents 11 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 10 0 R /Resources <<
-/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
->> /Rotate 0 /Trans <<
-
->> 
-  /Type /Page
->>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
 endobj
 6 0 obj
-<<
-/Contents 12 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 10 0 R /Resources <<
-/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
->> /Rotate 0 /Trans <<
-
->> 
-  /Type /Page
->>
+<< /Length 4641 >>
+stream
+0.08 0.20 0.29 rg 0 780 595 62 re f
+1 1 1 rg BT /F2 23 Tf 1 0 0 1 44 809 Tm (Bazar Lab 2 | Unified design) Tj ET
+0.88 0.95 0.97 rg BT /F1 10 Tf 1 0 0 1 44 790 Tm (Distributed Operating Systems - Fall 2026) Tj ET
+0.72 0.80 0.83 rg 44 39 507 1 re f
+0.12 0.18 0.26 rg BT /F2 8 Tf 1 0 0 1 44 24 Tm (BAZAR / DOS LAB 2) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 540 24 Tm (1) Tj ET
+0.12 0.18 0.26 rg BT /F2 12 Tf 1 0 0 1 44 752 Tm (Sara Abd Aldayem and Noor Owaissi | 17 December 2026) Tj ET
+0.08 0.34 0.40 rg BT /F2 13 Tf 1 0 0 1 44 719 Tm (01 / Architecture and request flow) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 697 Tm (Bazar uses five REST/HTTP services with JSON. One non-replicated frontend serves clients.) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 683 Tm (Catalog and Order each have a primary and backup running the same service code with separate) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 669 Tm (SQLite databases.) Tj ET
+0.08 0.34 0.40 rg 44 638 507 23 re f
+1 1 1 rg BT /F2 9 Tf 1 0 0 1 49 646 Tm (Service) Tj ET
+1 1 1 rg BT /F2 9 Tf 1 0 0 1 199 646 Tm (Ports) Tj ET
+1 1 1 rg BT /F2 9 Tf 1 0 0 1 339 646 Tm (Responsibility) Tj ET
+0.94 0.96 0.97 rg 44 615 507 23 re f
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 49 623 Tm (Frontend) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 199 623 Tm (5000; internal 5005) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 339 623 Tm (Cache, routing, callbacks) Tj ET
+1 1 1 rg 44 592 507 23 re f
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 49 600 Tm (Catalog primary / backup) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 199 600 Tm (5001 / 5003) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 339 600 Tm (Book queries, stock and price replication) Tj ET
+0.94 0.96 0.97 rg 44 569 507 23 re f
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 49 577 Tm (Order primary / backup) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 199 577 Tm (5002 / 5004; internal 5006) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 339 577 Tm (Purchases, forwarding, order replication) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 542 Tm (Uncached Catalog reads alternate round robin. Item lookups first check a cache of book ID,) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 528 Tm (title, topic, price and quantity. Purchase ingress alternates between Order replicas; backup) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 514 Tm (forwards the same request ID once to primary. Only primary executes purchases. This balances) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 500 Tm (incoming requests, not independent write execution.) Tj ET
+0.08 0.34 0.40 rg BT /F2 13 Tf 1 0 0 1 44 472 Tm (02 / Replication and synchronization) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 450 Tm (Catalog Primary serializes writes with a lock and persists the operation ID, requested change) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 436 Tm (and synchronization state. It waits for invalidation acknowledgment before changing the book) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 422 Tm (row, sends new stock and price to backup, then signals completion. The same operation ID and) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 408 Tm (payload resume or return the original operation; conflicting payloads and direct backup writes) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 394 Tm (are rejected. Unfinished operations block new writes.) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 371 Tm (Order Primary persists purchase identity and distinct reservation and compensation IDs before) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 357 Tm (changing stock. It atomically saves the order and its state and replicates the record before) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 343 Tm (reporting success. Repeated completed purchases return the same receipt. Backup stores) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 329 Tm (replicated orders, not purchase identity records. Unconfirmed replication can resume with the) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 315 Tm (same request ID after recovery; ambiguous stock operations require manual reconciliation.) Tj ET
+0.08 0.34 0.40 rg BT /F2 13 Tf 1 0 0 1 44 287 Tm (03 / Request identity and routing) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 265 Tm (Frontend assigns an ID to a bodyless replicated purchase. Forwarding preserves the ID and) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 251 Tm (upstream status without automatic retry. If primary is unavailable, backup reports an error) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 237 Tm (rather than becoming a second writer. X-Order-Ingress identifies the receiving Order role.) Tj ET
+endstream
 endobj
 7 0 obj
-<<
-/Contents 13 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 10 0 R /Resources <<
-/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
->> /Rotate 0 /Trans <<
-
->> 
-  /Type /Page
->>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
 endobj
 8 0 obj
-<<
-/PageMode /UseNone /Pages 10 0 R /Type /Catalog
->>
+<< /Length 4655 >>
+stream
+0.08 0.20 0.29 rg 0 780 595 62 re f
+1 1 1 rg BT /F2 23 Tf 1 0 0 1 44 809 Tm (Cache, deployment and recovery) Tj ET
+0.88 0.95 0.97 rg BT /F1 10 Tf 1 0 0 1 44 790 Tm (Design and operational details) Tj ET
+0.72 0.80 0.83 rg 44 39 507 1 re f
+0.12 0.18 0.26 rg BT /F2 8 Tf 1 0 0 1 44 24 Tm (BAZAR / DOS LAB 2) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 540 24 Tm (2) Tj ET
+0.08 0.34 0.40 rg BT /F2 13 Tf 1 0 0 1 44 747 Tm (04 / Cache consistency) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 725 Tm (Only valid successful item-information responses are cached. Invalidation evicts the item,) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 711 Tm (advances a generation counter and activates a guard before acknowledgment. Reads during an) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 697 Tm (update return retryable HTTP 503. In-flight reads crossing a generation change are rejected; a) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 683 Tm (cache hit is accepted only after a locked recheck. Completion releases only the matching guard.) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 669 Tm (Callbacks are idempotent, and the cache lock is never held across backend HTTP calls. Guards) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 655 Tm (also operate when storage is disabled.) Tj ET
+0.08 0.34 0.40 rg BT /F2 13 Tf 1 0 0 1 44 627 Tm (05 / Docker deployment) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 605 Tm (Frontend public and callback listeners share one cache but use separate Waitress worker pools) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 591 Tm (\(5000 and internal 5005\). Order Backup separates public ingress on 5004 and replication on) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 577 Tm (internal 5006; primary uses 5006 for replication. This prevents forwarding workers exhausting) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 563 Tm (the replication worker pool. Internal listeners are not published to the host. Four named) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 549 Tm (SQLite volumes are isolated by Compose project.) Tj ET
+0.93 0.95 0.96 rg 44 521 507 17 re f
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 50 526 Tm (docker compose -f compose.lab2.yaml -p bazar-lab2 up --build -d --wait) Tj ET
+0.93 0.95 0.96 rg 44 499 507 17 re f
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 50 504 Tm (docker compose -f compose.lab2.yaml -p bazar-lab2 ps) Tj ET
+0.93 0.95 0.96 rg 44 477 507 17 re f
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 50 482 Tm (python client.py search "distributed systems") Tj ET
+0.93 0.95 0.96 rg 44 455 507 17 re f
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 50 460 Tm (python client.py info 5) Tj ET
+0.93 0.95 0.96 rg 44 433 507 17 re f
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 50 438 Tm (python client.py purchase 5) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 411 Tm (Use a disposable Compose project and separate databases for experiments. Original compose.yaml) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 397 Tm (remains the Lab 1 configuration. Native setup configures ORDER_PRIMARY_URL on Backup and uses) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 383 Tm (5004 for replication; the dedicated listener split is the Docker setup. See repository) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 369 Tm (documentation for startup and environment variables.) Tj ET
+0.08 0.34 0.40 rg BT /F2 13 Tf 1 0 0 1 44 341 Tm (06 / Verification and recovery) Tj ET
+0.93 0.95 0.96 rg 44 314 507 17 re f
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 50 319 Tm (python -B -m unittest discover -s tests -v) Tj ET
+0.93 0.95 0.96 rg 44 292 507 17 re f
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 50 297 Tm (python verify_docker_concurrency.py) Tj ET
+0.93 0.95 0.96 rg 44 270 507 17 re f
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 50 275 Tm (python -B verify_lab2_submission.py) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 248 Tm (Use fresh temporary database paths and standalone role settings for regression. Docker and) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 234 Tm (native experiment harnesses create isolated clusters. No automatic failover, full) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 220 Tm (resynchronization or consensus is implemented. Replicas must start with matching data. A) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 206 Tm (frontend restart during an unfinished update can lose in-memory guards: stop traffic, inspect) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 192 Tm (pending operations and reconcile replicas before resuming. Internal HTTP assumes a trusted) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 178 Tm (network. Cache and completed callback ledger are unbounded.) Tj ET
+endstream
 endobj
 9 0 obj
-<<
-/Author (\(anonymous\)) /CreationDate (D:20261217113518+02'00') /Creator (\(unspecified\)) /Keywords () /ModDate (D:20261217113518+02'00') /Producer (ReportLab PDF Library - \(opensource\)) 
-  /Subject (\(unspecified\)) /Title (\(anonymous\)) /Trapped /False
->>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 10 0 R >>
 endobj
 10 0 obj
-<<
-/Count 3 /Kids [ 5 0 R 6 0 R 7 0 R ] /Type /Pages
->>
-endobj
-11 0 obj
-<<
-/Filter [ /ASCII85Decode /FlateDecode ] /Length 1867
->>
+<< /Length 5228 >>
 stream
-Gat=+mr-r=&H1J#ik>iB<_'FUhoJV:>o0S0d%lZqD&>N2[*;(7<0E.%@Xn=4Och8nko@nJ;F_FHn(ta)a2TsS:[ES/"ju'N?!PDa-a[,W4H@Fg]V/]!YF=WqI_:K6LSo-5^gsg.k//p5`mHK3bU0\JkUc^qQChme'>OG+<Vu&<M5H2A&^tPWNonf)N6#*BqIR"tT/rb[+*;Ln:d!djacJm1nK]$67q8VR1HKk5^'[4d@RUV%R3XTb6`[VX).h6rNG_%P+)_7YO8*u1f/SV!-ZCBZ+s;f[7pmj(@Kq&M:0D5ZWcgXH>=g'0dModT>:0ddJC>BAM`aK^acu4I&TkG'kUOos?5=f.7N]e$d-XRVCK6G4n%h_)!4S`.WN8U9A^[]$13L!e5-U/VC2"]jo5]%9n8o^Aj&:MAbf]NF/[pmDAbf_>M>1:`BrrF&=_SpW.P7K.;:JdGJ\^hR)Z"<]]Y!t;rq8]I^Z8"%a)>Z>;FdRLUe?,RA<la-YeN(uP<-<$j_Q;s@5L[?P;t>`kcCdcGhXU<U*qOS5#@7@8hH#K;eo:"*.V3i8?,>i@+N)1[fWKgC+@Z6"<cYk?>f]#XiZ)o@KC`t-\8D"&8'go)#EIoWZVdT=0tnDMrZB:_F_?=G_=F@L-o%Z8fQ0`7=g(LTjA1.i#n4)CoP6!NbM%gd0ltAN2!,IiX^6&Y"M\!#Q!igjOpPnBfp+13[.qh29hna05=RTo/CdIn4sjO,<EjMfL0?Il^Np?]0Hl)gjf+Me']R^7Sc5JptpQaIGCusf_6:LP^X=W!lGAPSVPPWn*YPi_,iL?L?m6)n9K\-[or>ES]Kd.kPIi@pi(E?.VQAqOIo&?%GOD$GX`O6an2C49]BaX?gZZmTN<UN==M&C^pcK%%pEK>=j8P-A4i4:'`VK<YF>oUI*a/O<$ZK3NQ-"ZPXnN*%R'(YmXJ>SNhCO6/n<gZn-rUb%ZpeQ]T>R=dKQ%b92V-`a#+o,n)"Sq.@1,<=ujPd?YZ;)AC&o?n?/il)UY\4pZ0jn[SGL3eo`$1(hkLR"rZbL5%#/R?)K3%W[4-?=<l#k;7i!J@Z/t#"O%\="GZZ!>8tQ!l,4OaVBf4abAok[Xb%Y2iNYIh=K@H0auFY!c7!#.H_#%O9(c0gRt@7j[WNI^*;`po#o9AHNI="e<#?1.*VRs>*=$bR53R$RbA>)'2l+.&^*]W(.XcdBI;5S.b)Z_bSNkr&%Qg9$SSS4sk'60=kRRj-Hj/14kIr/pKE-l/TJBau!1'J69PSMRg$!T!FCbe4>)2C;N?E9=E&7RXMt(?G9BH"Ub*?[8;>RjAREJ+a4D;4'Pn//i*N%U$85p^2L3a)9%1`>PE<;ci,^uh]@$:]L$.QJkM;40l.[QYr7%\",gOO_Wp=T^NM1&\;^;AO65W!QlqP6#1i$jWe@Zbkog)Y-h$&m<9!Rop^g4L*Z^\j&6&U2qjAalfR%FXa6#6An`*o:GZCM#`3E`fQB*9ir)D\jM?Quges8MFPsoJ/bo=sK(`8'ei@"\&lI4/'XXM!so\C[mi6VK:Y2PA,cidC,-EG<9UXc_*t._$X_]67rLUB!^t#<Dc>)gM.`WB[i9geAq]8#2f2<[CG(YoVUN%5^%?M)[rYY!l0IM+!(Hf<0b)f:U$DtX\77RM`5CopHq[q93\48qED&'>?9rMcNgAb[cO!9":R<CEMM6ZcpQ\ECZrHS(YA<W`g<&mVbA8?5p(I3(mr]f,ld!i(d%UafXNT;=\\Z!\)sgu]b2R$.TU:_QaI8bIOfU-"$k(0#[NADj4('N<PX<tQjgIcn@A,i-/`3A%hjh"-H"X)PejhQRD[m,lE0agW=*">dg&#0Vg14m6LR.(3PG8*ZmB,C~>endstream
-endobj
-12 0 obj
-<<
-/Filter [ /ASCII85Decode /FlateDecode ] /Length 2374
->>
-stream
-GatU4s&7[^'*"N;@culkT_G[qj#A2nmKX)5Ri>\-ONtP-f:.e0.n$LVq'7s\hn22Qm7Of#BEAl?>DncR?U$(..YIeO6Ml7q"2(&=dG#5L*_b`.pAI0K046ouCZrf,*r1FG2/F,JdE"N^q@N>u+H2(19QN2W]n5KMR/T]ns4V7T%XS+^e/O)q*!ZE4?kB&CS.=nm]%uEc5`Za&^$TqlOm%ERQ7VeSgf@+F)H`+gb0*K03A8U2b`DP*7IFOtq7T;Z%O/2A[oSQ;-bJPs<r*Z0K.*$:'.G_((;Q7\0cJ8fK.oDP"I:ZCO`6;pC:N@/=)O^",*Z>`/6`a$cOqIgbi!g0N.Mq>9>t+>%Tr;(OK4><[q)3Df:8PnBr+4;M]AB>;%jFsRn=Ff;)OhS*8XJh<tGV!&#VtKV(=HY\WSr[3b*nUneUI@7FdfW6qOMk?;'*R4^##K(@BS\i@@\4:B>)DBFF7IBaRF(EpO&I_U)JP,eTq\ZH-cgF+`crA2<t8ZjlHeKhe`@!&@-[SWIi8>jYX\7E:m#QV(*laB8sma]6@'[C%I0"O_$,c=C6ngi?7Sis\YiC3>+WIQ94+K"Pj+34.XA]]>$186D2&0GZ'@Tds$4QdXN:9Q@*hS89Fn$]\+n_6XhV$\>Qj.jg47(D%+k@Bg9*idXs54'nk0")c)!-45M>Ngt@SC=#F"joU\Q:!l`7-X]/"IPg43$i',AT+l6>_,H+c<jPIFXkF[C9lWu6nJ265":?-gWaM6-KAS^#18,.G*hD2*Lge+*rL0'H&X<;\B425#?sH9W@W@%EOKm%fc#S_S'SB74Q,JX1j?N9.WR1YKWn"'4[VKQ/JE_bd$;jMOYUL`ZUag/Mlst8h-`gj80XV:1CR<MA@P*S'UG3"h8?:Q5C3*iS"?_Ot.C^NYCgLd\jg8&gkR>\)2ps6<\ZLWDkQN,(((Ihb2fg<9QkMSf^>Np*LjqPRq>DrFr[<_[]bpZE7"=\FpI>+C&5gdt(uQRia2?[?@uNW%1B7"WB'`e83.Ni0_HJ:(NW&(W_qcF%_V#B"Gc(&&#)2U2-1&tRS5ku^!Sf+K$=5"<`[0hDp39^E\E/"[h_qE_cp9>C:H<g.:0F'[/aOR$fF)5!<p)T3Wd_`p(5U:HhqiRR&iilJ*8+i3.N`ck$fn#-655$DkWt9C5X]g"hL)uO_?6)Z_c&ugi4n3<OtKa,L[U;6m^](=@6Ne_re#ZH0)qh2m<AL&FjH,$E.fV$rU9Ek4[4g4[6?']HW]!1"uhhh1rS;^-.lJ`VRPp"B9/hB@8"'Yk3.!@dOgP#h$tGgN#d9ADQo0'8#C2prj_RR(_!ukA,ClWn]&95,IRGlj_A2)QGe/plE;L&TcZEEBm91sKuRUFCT842kPC[1jWWI/Ke!8h`l<m3C4QV7rVCMnqSUAb)i]<W;H12:'oBEr(#j&1LA#?jSVe!fBfLlXIqU]5SRtGl1jJV8k\"__o4sY)i0B[\s"NOH$*/RF]NHPbeF`767l=%C9Dgc]Ea<dP[96>nT*_N<b8T\&L,BYBKI*Nn@TH?+XD=n<ErFJT?)!]ZLj.1SL"Ol*TS6+fl%p+os-_Y9-Qh2jfAhpa`]$h7EdfBHgB&/2Idh^j&Rp_OH1AncOt3\QYftF$,n0I#(15k*Uj,2s+q`W'W,o%Q(Ut-lYNQ\>NeYg"U([>Or</c^_blb2:B_YSNctK*ENtit.EY\2n<>Nh"Z@E$5PsU323r\diA^NPHS+[n<JI,kZ$\\Ts8*-e+7)&hmDH]s^UKJ!s*XeA"(/aZdH?/.Y<K_dGTbP+TG,-?5HRQgk9qmTA:oVT$NGb%b'5#./6`K0BkO?mdu2Cn?dA3=k4E9`jm$sariT-JlmM5$pX@gph<gQ\kMtku2G:XH^>IX:^:q5sj.:\k<fs,@K(#>I#4jG<gDQQQT"Q4qq/h$NX7u&bhg7_AW=!&>C=M5heCoMP)shjna']qlS*qk3T/XEu&#(0d+P'U7^c*t)@L<UDmlA"I[/EJsBiM.W=A>>jQ_-ui_W:Uta4(h2j4]"J\Zh^hJ!\fM+VCJE2Ut&8c:cVCpP?a#nZ^Ds"f0uU]lRSfY7*;,Z8-ZbE??Ok*6DIs`[W2f,6ZQ![<i,Ji=ftARcJ6G1$fY>%0Hsl6)%OnLpUH0(C3tRY9]G;[dBR-9%b5!>;OoEJ;0DG!@iA@!gWk`>N<UKT"poPNKZ>eX.j%SL#dcU"OM!(\J4*3C(i$3D0P5N)pii"UJA;Ge_/:a5Mp2.l9spmQYH,5*8N-s"e-Zq:k?0eX^!sQ_Zsf2-kQ0r<-Y5`fEJ]4j?Zm'--3^0Gu/2V:PXt1'&)6UW>)HVmWhVNO[kEgC@BCN4Y"f!Xc/mMhg+F7*t3Mr#JM8/(B~>endstream
-endobj
-13 0 obj
-<<
-/Filter [ /ASCII85Decode /FlateDecode ] /Length 2097
->>
-stream
-Gasap?'F#"'RfGR\8MKsE=sYE#Q$nnG$kMfJ^!W#Mdjl7=PIjBH.29K3EPcQ@#+.9[)q%MrB08u]5(U/BC5^p/#'L#>!B*'*RcI8oetOPkpQ?,oVQtai5`lO2a1Mk#*R4c3iocsfg`#bZ;9[`d;8D3Sc5A42gk>JS,VV(NcrJ<\>K4R'chJ02*Bplb.fj$WRVa&ChWV]%jA4Dfm@G`V']hC-?Yna&p6Z5VYXGagVi?[pj(!O.Z$'9j#_b43ngg]FW@O:'k_rR]^J$LRXM+\?&`mQ:kO71OZl>>+J-!`/6-QOe=n[t'';Z_Y4GPf0#UkK-])c+X3WOGNSD<!?'@/a$s=jO/qqKV\I+NhoM.ACl:[bs@YNh0P!/)[V4!GIhLq!sTG2MuZT4R\7j#CGVDW'2X:-IUm:=J56s8Bfkgm$9)W.)4=%MVnNTc%&K]Vc*\D]Ts^'Yqt-2uCD,DS46C#riU(!@n"FfHrl?i3K0OYtu4fq8D`G1hZG8hI>;#b96$)@ga&eCI)m>s:mqi&b<$[__jLbc!$cms?tc1<G-NKdumWBr-)eo6TV&W0&T`UT:kl.?n,s+]mo[.nEUSR,LDT\4,tp9O$C'FRdX>b$gEZ,B*rQ[!BO5<&>e!mcJkf$WXY!J`B9GqU(G2<,6k(ARA)@qDr;6T]>GT[d92+$%s0mgB2_U`\J+X22ToK$HPkgE6Ob2j_\.p<VBIkL!d=)gEUbLBJP=i?/$S"\(VQ[/1JL"fjh*uXTNs)5uj1#VL[JKaY**+J]G.UDX]gWD%8d*HKp6s=_mdqb21^[Wg,.9e'NYDZQFm-X*RXb8u'Xt(1=B(_Qdu\%.[Z"F1euA9HC'7B<ZOie<+e@LlT[akl;3ER/s@$$*["d!T_?<d;K;T+*6*H)P\(pWa2enN>0Y_d>CO+39f`d3re``^X.cUo)O$#[D/$lZjhg.MVK'9FK.uaW[o`#!*+j=&YH"c-dr3[5'hCWkgK49)+]DXbjUd+rnkaVBS?sIB3@#S:VP,0!XBrrY<?dLV5gl<bi$,;H&WJp9<6O>0j=iF;DJe*6;WYB^0oM9<G8'^!"T^FV.9As_Q[XW.fctbiBg9j#Obb@,eaa`\L8HS@]Z]SpkD_<oKC;CJ.eR]DeInWW5_4EE#r9f%TDjS<$g(FZd.fEoTbI?]R9fPPMI^G?Qn[R1\51@IajJ91N3V:0]6O(Ym",ZgIs@c"MYq$'+!MHjp;0am%LM.0clE2$=fcLYVZmD:WbW@*Itksoiru^,%iNM6fVST%i&!,Y#pK1QW@X^6G,T!\[;gC(E?K\[K%T$5(mg6mHTsIiJ2#7Sed&_8=r<WGGm[_WbQGHM#E?nZ5*k_9/g@m);K"07)-3F6%F!(OnRZ^4m4Ri`&2:hnTfIe^=2ue9'OAA,_E]=r5`iA6h?uM!]4_#8&NLXcHfD@eo^<R-$3Qd_=QuA\,>XTrFWOtSaMdAL3EX=0BgQh4p)*C'\Q)C//rFh#Y4CqdYH:9S5(/Y@\sd6s$N.\Wg+@6cPdFJZfmU_i5'^QXU`J/TK!uO@C)pai>>BXRpC-gY6YY$/D6C4+Nh`d4\XIthK$9J'MK.R`0&"hfT)$j.lbk=!?%08l!.*Ag\lA1RuF8^,g=d^_JVGl+R%&]i;q6tg\s>m#)4;`^)k,ET5hMRT($@n$<^\=TTrH/]%5C#Q6X8@T0Z-N0(OX]Ug+dN;CH$&dLt*oI#J*$@e'GJGl0#rbVE%4Ks3YZ:5O#\>\YP&mDU4?H988^f!SYi%qa7DH0;^&3,6AH,T.a44Y:f3e5B;h"c@E&BCB^5\EU7V_k=?Z;Ole/eBZLNk>"nj-j<.ZUFN4m"K8X[T\^H4MdN>HYJ:*1JR:7[fl9<IN+9V30"\gh5O/sVW^#6j`UCgpq!sAbWY`/?cjd^)=J6O#T.ri%pCaTq%gIYcZ'hg1SUmO;iB0F&Y^kR6*7jJu7M%J<N\AifcqV^Z3*/4VrHVC1Q;n\/@(&VfQUUl]_TtuI^R-WrhN>g>?k-fcSK%VsJB2U(QbtB,*t0iu<8If5D48i9TR5DFmV`]],%\IZ!L?8S)qJt2nbOE#n^qUkId+Z>'(TAJ'tsDJ.\Gn'~>endstream
+0.08 0.20 0.29 rg 0 780 595 62 re f
+1 1 1 rg BT /F2 23 Tf 1 0 0 1 44 809 Tm (Verification and performance) Tj ET
+0.88 0.95 0.97 rg BT /F1 10 Tf 1 0 0 1 44 790 Tm (Measured on Windows - 17 December 2026) Tj ET
+0.72 0.80 0.83 rg 44 39 507 1 re f
+0.12 0.18 0.26 rg BT /F2 8 Tf 1 0 0 1 44 24 Tm (BAZAR / DOS LAB 2) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 540 24 Tm (3) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 752 Tm (74/74 native tests passed in 52.072 s. Docker accepted 8/8 concurrent purchases in 0.609 s:) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 738 Tm (four entered each Order replica, both Catalogs retained two copies, both Order replicas held) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 724 Tm (eight matching records, and all eight purchase identities completed. Public callback access) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 710 Tm (returned 404.) Tj ET
+0.08 0.34 0.40 rg 44 679 507 23 re f
+1 1 1 rg BT /F2 9 Tf 1 0 0 1 49 687 Tm (Experiment) Tj ET
+1 1 1 rg BT /F2 9 Tf 1 0 0 1 339 687 Tm (Success) Tj ET
+1 1 1 rg BT /F2 9 Tf 1 0 0 1 439 687 Tm (Mean \(ms\)) Tj ET
+0.94 0.96 0.97 rg 44 656 507 23 re f
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 49 664 Tm (Query: cache off / warm on) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 339 664 Tm (100/100 each) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 439 664 Tm (42.340 / 14.888) Tj ET
+1 1 1 rg 44 633 507 23 re f
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 49 641 Tm (Purchase: cache off / on) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 339 641 Tm (10/10 each) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 439 641 Tm (226.753 / 199.749) Tj ET
+0.94 0.96 0.97 rg 44 610 507 23 re f
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 49 618 Tm (Update: callbacks off / on) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 339 618 Tm (20/20 each) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 439 618 Tm (65.800 / 94.833) Tj ET
+1 1 1 rg 44 587 507 23 re f
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 49 595 Tm (Consistency-cycle update) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 339 595 Tm (10/10) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 439 595 Tm (85.442) Tj ET
+0.94 0.96 0.97 rg 44 564 507 23 re f
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 49 572 Tm (First lookup after update) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 339 572 Tm (10/10) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 439 572 Tm (41.396) Tj ET
+0.12 0.18 0.26 rg BT /F2 10 Tf 1 0 0 1 44 537 Tm (Mean response time \(ms\)) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 44 519 Tm (Query off) Tj ET
+0.45 0.55 0.62 rg 130 517 65.62700000000001 9 re f
+0.12 0.18 0.26 rg BT /F1 8 Tf 1 0 0 1 200.627 519 Tm (42.340) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 44 503 Tm (Query warm) Tj ET
+0.08 0.48 0.48 rg 130 501 23.0764 9 re f
+0.12 0.18 0.26 rg BT /F1 8 Tf 1 0 0 1 158.0764 503 Tm (14.888) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 44 487 Tm (Purchase off) Tj ET
+0.45 0.55 0.62 rg 130 485 351.46715 9 re f
+0.12 0.18 0.26 rg BT /F1 8 Tf 1 0 0 1 486.46715 487 Tm (226.753) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 44 471 Tm (Purchase on) Tj ET
+0.08 0.48 0.48 rg 130 469 309.61095 9 re f
+0.12 0.18 0.26 rg BT /F1 8 Tf 1 0 0 1 444.61095 471 Tm (199.749) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 44 455 Tm (Callback off) Tj ET
+0.45 0.55 0.62 rg 130 453 101.99 9 re f
+0.12 0.18 0.26 rg BT /F1 8 Tf 1 0 0 1 236.99 455 Tm (65.800) Tj ET
+0.12 0.18 0.26 rg BT /F1 9 Tf 1 0 0 1 44 439 Tm (Callback on) Tj ET
+0.08 0.48 0.48 rg 130 437 146.99115 9 re f
+0.12 0.18 0.26 rg BT /F1 8 Tf 1 0 0 1 281.99115 439 Tm (94.833) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 415 Tm (All 280 timed requests succeeded. Warm query latency fell by 64.84% \(2.84x speedup\); all 100) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 401 Tm (timed warm reads hit. Callback-enabled updates averaged 29.033 ms more. The purchase difference) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 387 Tm (is not causal evidence of cache benefit because purchases bypass the frontend cache. These are) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 373 Tm (small sequential local runs, not a capacity study. Ten consistency cycles verified replica) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 359 Tm (equality and a fresh first miss.) Tj ET
+0.08 0.34 0.40 rg BT /F2 13 Tf 1 0 0 1 44 331 Tm (07 / Contributions and limitations) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 309 Tm (Noor: Catalog synchronization and callback sender, round robin, Catalog tests, write benchmark) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 295 Tm (and final Order ingress balancing. Sara: Order replication and purchase identities, frontend) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 281 Tm (cache and receiver, routing integration, read benchmark, deployment and integration) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 267 Tm (verification.) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 244 Tm (The original assignment PDF was unavailable in the repository for independent verification;) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 230 Tm (confirm whether ingress distribution with one writer meets its precise wording. The experiment) Tj ET
+0.12 0.18 0.26 rg BT /F1 10 Tf 1 0 0 1 44 216 Tm (harness generated the updated raw CSV.) Tj ET
+endstream
 endobj
 xref
-0 14
+0 11
 0000000000 65535 f 
-0000000061 00000 n 
-0000000112 00000 n 
-0000000219 00000 n 
-0000000331 00000 n 
-0000000436 00000 n 
-0000000641 00000 n 
-0000000846 00000 n 
-0000001051 00000 n 
-0000001120 00000 n 
-0000001400 00000 n 
-0000001472 00000 n 
-0000003431 00000 n 
-0000005897 00000 n 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000127 00000 n 
+0000000197 00000 n 
+0000000272 00000 n 
+0000000408 00000 n 
+0000005100 00000 n 
+0000005236 00000 n 
+0000009942 00000 n 
+0000010079 00000 n 
 trailer
-<<
-/ID 
-[<9e76d3c1cbb4fc1e0851229401f5e177><9e76d3c1cbb4fc1e0851229401f5e177>]
-% ReportLab generated PDF document -- digest (opensource)
-
-/Info 9 0 R
-/Root 8 0 R
-/Size 14
->>
+<< /Size 11 /Root 1 0 R >>
 startxref
-8086
+15359
 %%EOF
