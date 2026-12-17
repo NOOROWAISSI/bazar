@@ -30,7 +30,7 @@ def next_catalog():
 
 
 def next_order():
-    # Only for safe Order reads, not purchases.
+    # Both Order replicas accept ingress; backup forwards writes to primary.
     return order.next_url()
 
 
