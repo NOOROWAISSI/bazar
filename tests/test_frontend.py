@@ -153,6 +153,18 @@ class FrontendRoutingTests(unittest.TestCase):
             self.assertEqual(self.client.post('/purchase/1', data='not json', content_type='application/json').status_code, 400)
         class Response(BytesIO):
             status = 201
-        with patch.object(frontend, 'urlopen', return_value=Response(b'{}')) as upstream:
+        with patch.object(frontend, 'REPLICATED_MODE', False), \
+                patch.object(frontend, 'urlopen', return_value=Response(b'{}')) as upstream:
             self.assertEqual(self.client.post('/purchase/1').status_code, 201)
             self.assertIsNone(upstream.call_args.args[0].data)
+
+    def test_replicated_bodyless_purchase_has_identity_on_failure(self):
+        with patch.object(frontend, 'REPLICATED_MODE', True), \
+                patch.object(frontend.load_balancer, 'next_order', return_value='http://backup'), \
+                patch.object(frontend, 'urlopen', side_effect=TimeoutError) as upstream:
+            result = self.client.post('/purchase/1')
+            self.assertEqual(result.status_code, 503)
+            sent = json.loads(upstream.call_args.args[0].data)
+            self.assertEqual(result.json['request_id'], sent['request_id'])
+            self.assertTrue(sent['request_id'])
+            upstream.assert_called_once()
