@@ -50,7 +50,8 @@ class FiveServiceTests(unittest.TestCase):
         self.start_service('catalog', cb, {'CATALOG_ROLE': 'backup', 'CATALOG_DATABASE_PATH': self.paths['cb']}, '/query/item/1')
         self.start_service('catalog', cp, {'CATALOG_ROLE': 'primary', 'CATALOG_DATABASE_PATH': self.paths['cp'],
                            'CATALOG_PEER_URL': self.urls['cb'], 'CATALOG_CACHE_URL': self.urls['fe']}, '/query/item/1')
-        self.backup_env = {'ORDER_ROLE': 'backup', 'ORDER_DATABASE_PATH': self.paths['ob']}
+        self.backup_env = {'ORDER_ROLE': 'backup', 'ORDER_DATABASE_PATH': self.paths['ob'],
+                           'ORDER_PRIMARY_URL': self.urls['op']}
         self.backup_port = ob
         self.backup = self.start_service('order', ob, self.backup_env, '/health')
         self.start_service('order', op, {'ORDER_ROLE': 'primary', 'ORDER_DATABASE_PATH': self.paths['op'],
@@ -83,7 +84,8 @@ class FiveServiceTests(unittest.TestCase):
 
     def start_service(self, module, port, settings, ready):
         env = os.environ.copy()
-        for key in ('CATALOG_ROLE', 'ORDER_ROLE', 'CATALOG_PEER_URL', 'ORDER_PEER_URL', 'CATALOG_CACHE_URL'):
+        for key in ('CATALOG_ROLE', 'ORDER_ROLE', 'CATALOG_PEER_URL', 'ORDER_PEER_URL', 'CATALOG_CACHE_URL', 'ORDER_PRIMARY_URL',
+                    'ORDER_REPLICATION_INTERNAL_ONLY'):
             env.pop(key, None)
         env.update(settings)
         env['PYTHONDONTWRITEBYTECODE'] = '1'
@@ -173,11 +175,19 @@ class FiveServiceTests(unittest.TestCase):
         purchase = self.request('POST', 'fe', '/purchase/1', json={'request_id': 'stable-purchase'})
         self.assertEqual(purchase.status_code, 201)
         self.assertEqual(purchase.json()['request_id'], 'stable-purchase')
-        self.assertEqual(self.request('POST', 'fe', '/purchase/1', json={'request_id': 'stable-purchase'}).json(), purchase.json())
+        self.assertEqual(purchase.headers.get('X-Order-Ingress'), 'primary')
+        repeated = self.request('POST', 'fe', '/purchase/1', json={'request_id': 'stable-purchase'})
+        self.assertEqual(repeated.status_code, 201)
+        self.assertEqual(repeated.headers.get('X-Order-Ingress'), 'backup')
+        self.assertEqual(repeated.json(), purchase.json())
         self.assertEqual(self.request('GET', 'cp', '/query/item/1').json()['quantity'], 9)
         self.assertEqual(self.request('GET', 'cb', '/query/item/1').json()['quantity'], 9)
         self.assertEqual(self.rows('op', 'SELECT * FROM orders'), self.rows('ob', 'SELECT * FROM orders'))
-        self.assertEqual(self.request('POST', 'ob', '/purchase/1', json={'request_id': 'backup'}).status_code, 403)
+        direct = self.request('POST', 'ob', '/purchase/1', json={'request_id': 'stable-purchase'})
+        self.assertEqual(direct.status_code, 201)
+        self.assertEqual(direct.headers.get('X-Order-Ingress'), 'backup')
+        self.assertEqual(direct.json(), purchase.json())
+        self.assertEqual(self.rows('ob', 'SELECT * FROM purchase_requests'), [])
 
         self.assertEqual(self.request('PATCH', 'cp', '/update/2', json={'stock_delta': -8, 'operation_id': 'stock-two'}).status_code, 200)
         def buy(i):
