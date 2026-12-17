@@ -1,5 +1,7 @@
 import threading
 import unittest
+import json
+from io import BytesIO
 from unittest.mock import patch
 
 import frontend
@@ -99,3 +101,29 @@ class FrontendRoutingTests(unittest.TestCase):
             self.client.post('/purchase/1')
             self.assertTrue(forward.call_args_list[0].args[0].startswith(frontend.CATALOG_URL))
             self.assertTrue(forward.call_args_list[1].args[0].startswith(frontend.ORDER_URL))
+
+    def test_purchase_identity_reaches_order_unchanged(self):
+        class Response(BytesIO):
+            status = 201
+        with patch.object(frontend, 'REPLICATED_MODE', True), \
+             patch.object(frontend.load_balancer, 'order_primary', return_value='http://primary'), \
+             patch.object(frontend, 'urlopen', side_effect=lambda *a, **k: Response(b'{"order_id":1}')) as upstream:
+            for _ in range(2):
+                self.assertEqual(self.client.post('/purchase/1', json={'request_id': '  stable-id  '}).status_code, 201)
+            for call in upstream.call_args_list:
+                req = call.args[0]
+                self.assertEqual(req.full_url, 'http://primary/purchase/1')
+                self.assertEqual(json.loads(req.data), {'request_id': '  stable-id  '})
+                self.assertEqual(req.get_header('Content-type'), 'application/json')
+
+    def test_purchase_body_validation_and_bodyless_compatibility(self):
+        with patch.object(frontend, 'urlopen', side_effect=AssertionError('unexpected upstream')):
+            for payload in ({}, {'request_id': ''}, {'request_id': ' '}, {'request_id': 3},
+                            {'request_id': 'x' * 129}, {'request_id': 'x', 'other': 1}, []):
+                self.assertEqual(self.client.post('/purchase/1', json=payload).status_code, 400)
+            self.assertEqual(self.client.post('/purchase/1', data='not json', content_type='application/json').status_code, 400)
+        class Response(BytesIO):
+            status = 201
+        with patch.object(frontend, 'urlopen', return_value=Response(b'{}')) as upstream:
+            self.assertEqual(self.client.post('/purchase/1').status_code, 201)
+            self.assertIsNone(upstream.call_args.args[0].data)

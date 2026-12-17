@@ -65,9 +65,12 @@ def update_complete():
     return jsonify(status="complete"), 200
 
 
-def forward_request(url, method="GET"):
+def forward_request(url, method="GET", body=None):
     """Forward once, preserving JSON and status; never retry a purchase."""
-    upstream_request = Request(url, method=method, headers={"Accept": "application/json"})
+    headers = {"Accept": "application/json"}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    upstream_request = Request(url, data=body, method=method, headers=headers)
     try:
         try:
             response = urlopen(upstream_request, timeout=5)
@@ -117,6 +120,15 @@ def info(item_id):
 
 @app.post("/purchase/<int:item_id>")
 def purchase(item_id):
+    body = request.get_data()
+    if body:
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict) or set(data) != {"request_id"}:
+            return jsonify(error="Provide request_id as JSON"), 400
+        request_id = data["request_id"]
+        if not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 128:
+            return jsonify(error="Provide a valid request_id"), 400
+        return forward_request(f"{order_url()}/purchase/{item_id}", method="POST", body=body)
     return forward_request(f"{order_url()}/purchase/{item_id}", method="POST")
 
 
