@@ -27,6 +27,8 @@ ORDER_REPLICATION_TIMEOUT = (3.05, 8)
 PURCHASE_QUEUE_TIMEOUT = 10
 ORDER_ROLE = os.environ.get("ORDER_ROLE", "standalone")
 ORDER_PEER_URL = os.environ.get("ORDER_PEER_URL", "").rstrip("/")
+ORDER_PRIMARY_URL = os.environ.get("ORDER_PRIMARY_URL", "").rstrip("/")
+ORDER_FORWARD_TIMEOUT = (3.05, 175)
 PURCHASE_LOCK = threading.Lock()
 
 if ORDER_ROLE not in ("standalone", "primary", "backup"):
@@ -37,6 +39,7 @@ if ORDER_ROLE == "primary" and not ORDER_PEER_URL:
 
 
 app = Flask(__name__)
+replication_app = Flask("order_replication")
 app.logger.setLevel(logging.INFO)
 
 
@@ -48,6 +51,8 @@ def json_error(error):
 @app.after_request
 def log_request(response):
     app.logger.info("%s %s -> %s", request.method, request.path, response.status_code)
+    if request.endpoint == "purchase":
+        response.headers["X-Order-Ingress"] = ORDER_ROLE
     return response
 
 
@@ -80,7 +85,6 @@ def health():
     return jsonify(status="ok")
 
 
-@app.post("/internal/replicate/order")
 def replicate_order():
     if ORDER_ROLE != "backup":
         return jsonify(error="Replication requires backup role"), 403
@@ -131,6 +135,12 @@ def replicate_order():
     return jsonify(status="replicated"), 201
 
 
+replication_app.add_url_rule("/internal/replicate/order", view_func=replicate_order, methods=["POST"])
+replication_app.add_url_rule("/health", view_func=health, methods=["GET"])
+if os.environ.get("ORDER_REPLICATION_INTERNAL_ONLY", "false").lower() not in ("1", "true", "yes"):
+    app.add_url_rule("/internal/replicate/order", view_func=replicate_order, methods=["POST"])
+
+
 def replicate_to_backup(record):
     try:
         response = requests.post(
@@ -145,8 +155,6 @@ def replicate_to_backup(record):
 
 @app.post("/purchase/<int:item_id>")
 def purchase(item_id):
-    if ORDER_ROLE == "backup":
-        return jsonify(error="Purchases require Order Primary"), 403
     if request.data:
         data = request.get_json(silent=True)
         if not isinstance(data, dict) or set(data) != {"request_id"}:
@@ -156,12 +164,37 @@ def purchase(item_id):
             return jsonify(error="Provide a valid request_id"), 400
     else:
         request_id = str(uuid4())
+    if ORDER_ROLE == "backup":
+        if not ORDER_PRIMARY_URL:
+            return purchase_error("Purchases require configured Order Primary", 403, request_id)
+        return forward_purchase(item_id, request_id)
     if not PURCHASE_LOCK.acquire(timeout=PURCHASE_QUEUE_TIMEOUT):
         return purchase_error("Order is busy; purchase was not started", 503, request_id)
     try:
         return execute_purchase(item_id, request_id)
     finally:
         PURCHASE_LOCK.release()
+
+
+def forward_purchase(item_id, request_id):
+    """Forward once, preserving identity; only Primary executes the purchase."""
+    try:
+        response = requests.post(
+            f"{ORDER_PRIMARY_URL}/purchase/{item_id}",
+            json={"request_id": request_id},
+            timeout=ORDER_FORWARD_TIMEOUT,
+            allow_redirects=False,
+        )
+    except requests.RequestException:
+        return purchase_error("Primary unavailable or outcome unknown; do not retry automatically",
+                              503, request_id)
+    try:
+        payload = response.json()
+        if not isinstance(payload, dict) or 300 <= response.status_code < 400:
+            raise ValueError("Invalid primary response")
+    except ValueError:
+        return purchase_error("Invalid primary response; outcome may be unknown", 502, request_id)
+    return jsonify(payload), response.status_code
 
 
 def purchase_error(message, status, request_id, operation_id=None, compensation_id=None, **extra):
