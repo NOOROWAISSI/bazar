@@ -9,6 +9,7 @@ Noor Owaissi and Sara Abd Aldayem
 - [Design report (PDF)](docs/lab2-design.pdf)
 - [Design source](docs/lab2-design.md)
 - [Final measured results](docs/lab2/measurements/order-balanced-results.md)
+- [Final performance chart](docs/lab2/measurements/order-balanced-performance.svg)
 - [Order load balancing and verification](docs/lab2/order-ingress-balancing.md)
 - [Assignment compliance review](docs/lab2/assignment-compliance.md)
 
