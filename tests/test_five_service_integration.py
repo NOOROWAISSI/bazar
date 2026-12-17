@@ -54,7 +54,7 @@ class FiveServiceTests(unittest.TestCase):
                            'ORDER_PRIMARY_URL': self.urls['op']}
         self.backup_port = ob
         self.backup = self.start_service('order', ob, self.backup_env, '/health')
-        self.start_service('order', op, {'ORDER_ROLE': 'primary', 'ORDER_DATABASE_PATH': self.paths['op'],
+        self.primary_order = self.start_service('order', op, {'ORDER_ROLE': 'primary', 'ORDER_DATABASE_PATH': self.paths['op'],
                            'ORDER_PEER_URL': self.urls['ob'], 'CATALOG_URL': self.urls['cp']}, '/health')
         self.frontend_env = {'REPLICATED_MODE': 'true', 'CACHE_ENABLED': 'true',
                              'CATALOG_URLS': f'http://127.0.0.1:{p1},http://127.0.0.1:{p2}',
@@ -129,6 +129,23 @@ class FiveServiceTests(unittest.TestCase):
     def rows(self, name, query):
         with closing(sqlite3.connect(self.paths[name])) as db:
             return db.execute(query).fetchall()
+
+    def test_order_ingress_and_primary_unavailable(self):
+        for i, role in enumerate(("primary", "backup", "primary", "backup")):
+            result = self.request("POST", "fe", "/purchase/1", json={"request_id": f"balanced-{i}"})
+            self.assertEqual(result.status_code, 201, result.text)
+            self.assertEqual(result.headers.get("X-Order-Ingress"), role)
+        self.assertEqual(self.rows("op", "SELECT * FROM orders"), self.rows("ob", "SELECT * FROM orders"))
+        self.assertEqual(len(self.rows("ob", "SELECT * FROM orders")), 4)
+        self.assertEqual(self.rows("ob", "SELECT * FROM purchase_requests"), [])
+        self.assertEqual(self.request("GET", "cp", "/query/item/1").json()["quantity"], 6)
+        # Stop only the primary. Backup must not become a second writer.
+        self.stop(self.primary_order)
+        result = self.request("POST", "ob", "/purchase/1", json={"request_id": "primary-down"})
+        self.assertEqual(result.status_code, 503)
+        self.assertEqual(result.json()["request_id"], "primary-down")
+        self.assertEqual(len(self.rows("ob", "SELECT * FROM orders")), 4)
+        self.assertEqual(self.request("GET", "cb", "/query/item/1").json()["quantity"], 6)
 
     def test_real_replicas_cache_and_recovery(self):
         # Readiness is checked for all five in setUp. Verify both supported topics.
