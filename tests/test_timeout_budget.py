@@ -16,33 +16,38 @@ class TimeoutBudgetTests(unittest.TestCase):
         original = harness.start_service
 
         def start(instance, module, port, settings, ready):
-            if module != 'catalog' or settings.get('CATALOG_ROLE') != 'primary':
+            if module == 'frontend':
+                endpoint = 'invalidate'
+            elif module == 'catalog' and settings.get('CATALOG_ROLE') == 'backup':
+                endpoint = 'replicate_catalog'
+            else:
                 return original(module, port, settings, ready)
             env = os.environ.copy()
             env.update(settings)
             env['PYTHONDONTWRITEBYTECODE'] = '1'
-            # Each actual HTTP hop is slowed below Catalog's five-second limit;
-            # together they exceed the old five-second outer timeout.
-            code = ('import requests,time; original=requests.post\n'
-                    'def delayed(url,*a,**k):\n'
-                    ' if url.endswith("/invalidate") or url.endswith("/internal/replicate/catalog"): time.sleep(2.7)\n'
-                    ' return original(url,*a,**k)\n'
-                    'requests.post=delayed\n'
-                    f'import catalog; catalog.app.run(host="127.0.0.1",port={port},threaded=True,use_reloader=False)')
+            # Delay the actual callback and backup HTTP responses individually,
+            # below Catalog's five-second limit but over five seconds together.
+            code = (f'import time,{module}\n'
+                    f'original={module}.app.view_functions[{endpoint!r}]\n'
+                    'def delayed(*a,**k):\n'
+                    ' time.sleep(2.7)\n'
+                    ' return original(*a,**k)\n'
+                    f'{module}.app.view_functions[{endpoint!r}]=delayed\n'
+                    f'{module}.app.run(host="127.0.0.1",port={port},threaded=True,use_reloader=False)')
             process = subprocess.Popen([sys.executable, '-B', '-c', code], cwd=integration.ROOT, env=env,
                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             instance.processes.append(process)
             deadline = time.monotonic() + 30
             while time.monotonic() < deadline:
                 if process.poll() is not None:
-                    self.fail('delayed catalog exited')
+                    self.fail(f'delayed {module} exited')
                 try:
                     if requests.get(f'http://127.0.0.1:{port}{ready}', timeout=1).status_code == 200:
                         return process
                 except requests.RequestException:
                     pass
                 time.sleep(.1)
-            self.fail('delayed catalog readiness timed out')
+            self.fail(f'delayed {module} readiness timed out')
 
         harness.start_service = MethodType(start, harness)
         try:

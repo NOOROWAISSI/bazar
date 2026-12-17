@@ -18,6 +18,8 @@ In replicated mode the frontend rotates Catalog reads with Noor's thread-safe ro
 
 The frontend cache stores defensive copies of valid successful book information responses. `/cache/stats` exposes enabled state, hits, misses, and hit ratio. `/invalidate` marks an item guarded, evicts it and advances its generation; `/update-complete` releases the matching operation guard. Callbacks are idempotent. Reads during a guard and in-flight responses crossing a generation change receive retryable 503 responses. Guards remain active when cache storage is disabled. No cache lock is held across network requests. Topic searches are not cached. Purchases are never automatically retried.
 
+For a cached hit, the locked generation recheck is its logical acceptance point. For a miss, the locked generation check and conditional store are the acceptance point. An invalidation before that point causes a retryable 503; an invalidation after acceptance can overlap response delivery. This does not promise that invalidation cannot occur after a read is accepted.
+
 ## Docker startup
 
 Install Docker Desktop and from the repository run:
@@ -28,6 +30,8 @@ docker compose -f compose.lab2.yaml -p bazar-lab2 ps
 ```
 
 This separate configuration uses four project-scoped named volumes and binds the five ports to loopback. Set `CATALOG_PRIMARY_PORT`, `CATALOG_BACKUP_PORT`, `ORDER_PRIMARY_PORT`, `ORDER_BACKUP_PORT`, or `FRONTEND_PORT` to change host ports. Use a fresh project name for disposable experiments; do not point tests at existing databases. `docker compose -f compose.lab2.yaml -p bazar-lab2 down` stops and removes the containers and network while preserving volumes. The original `compose.yaml` remains the three-service Lab 1 configuration.
+
+The Docker frontend runs public Waitress on 5000 and an independent callback Waitress pool on internal-only port 5005, in the same process and sharing one cache and guard state. Catalog uses the internal listener; the public listener does not expose callback routes when `CALLBACK_INTERNAL_ONLY=true`. The internal listener is unauthenticated and assumes a trusted Compose network. The health check probes both listeners.
 
 ## Native startup
 
@@ -63,7 +67,9 @@ $env:ORDER_URLS='http://127.0.0.1:5002,http://127.0.0.1:5004'
 
 ## Verification and measurements
 
-The final full Python unittest suite passed 63 tests in 27.643 seconds, including five real native service processes with disposable databases. The integration test covers seven-book search, routing and caching, invalidation and delayed reads, duplicate requests, stock and Order replication, oversell prevention, and explicit recovery after an Order backup interruption. A separate Docker smoke test verified the cached read and purchase path. The [measurement report](measurements/results.md) records the actual run, methodology, failures, and raw CSV links. In that run 100 warm reads averaged 14.103 ms versus 21.927 ms with cache disabled; results are local and not a general performance guarantee.
+The final full Python unittest suite passed 66 tests in 57.172 seconds, including five real native service processes with disposable databases. The integration test covers seven-book search, routing and caching, invalidation and delayed reads, duplicate requests, stock and Order replication, oversell prevention, and explicit recovery after an Order backup interruption. The timeout regression delayed the actual invalidation and Catalog backup response handlers by 2.7 seconds each and completed a purchase in over five seconds with matching replicas. Existing tests verify conservative unknown-outcome handling for a Catalog timeout. The deterministic cache-hit race test rejects a response invalidated before acceptance.
+
+The isolated Docker Waitress regression `python verify_docker_concurrency.py` was rerun after all three fixes: eight simultaneous purchases returned 201 in 2.265 seconds, both Catalogs held two copies, both Order databases held eight identical orders, all purchase states were completed, and the public callback route returned 404. The test creates and removes only its unique disposable Compose project. The [measurement report](measurements/results.md) records both the original and reliability rerun, including their distinct setups. Results are local and not a general performance guarantee.
 
 Run tests with disposable default database paths, for example from a fresh PowerShell terminal:
 
@@ -81,5 +87,9 @@ Choose fresh unused temporary filenames for each run; tests use their own tempor
 ## Recovery and limitations
 
 The design assumes one primary process per service, matching initial Catalog data, a trusted local network, and one frontend instance. It has no automatic failover, full resynchronization, or distributed consensus. The frontend's cache and guards are in memory. A frontend restart during an unfinished write loses its guard: stop client traffic, inspect and reconcile any pending Catalog and Order operations before allowing reads again. Do not assume that restarting the frontend reconstructs a guard.
+
+Order bounds its purchase lock wait to 10 seconds and reports when a purchase was not started. Catalog callback and backup calls have five-second socket timeouts; Order's Catalog timeout is 45 seconds, its Order-backup timeout is eight seconds, and the frontend purchase timeout is 180 seconds. These are not total end-to-end deadlines: database locks, worker queues and network behavior can extend or shorten observed completion. The CLI retains a shorter timeout. Genuine uncertain outcomes still require manual reconciliation. The frontend retains completed callback operation IDs in memory without a bound to maintain idempotency; this grows with writes and needs a safe retention design for long-running deployments.
+
+The original Lab 2 assignment is not in this repository, so complete assignment compliance cannot be verified from these documents.
 
 If a backup or callback fails, restore its availability and inspect primary and backup database states, logs, and the stored operation/request IDs. Catalog records unsynchronized operations; its documented recovery repeats the same Catalog operation ID and payload after the failure is resolved. For an Order `replication_pending` record, restoring the backup and explicitly repeating the same purchase request ID can complete replication without another stock decrement. A `started` or `compensating` purchase, or an ambiguous Catalog response, may require manual reconciliation; do not blindly resubmit a purchase or invent a new ID. Preserve evidence and verify both Catalog inventories and both Order records before resuming traffic. Purchase identity state is primary-only, so promotion of the backup does not preserve deduplication guarantees.

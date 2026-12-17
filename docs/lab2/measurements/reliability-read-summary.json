@@ -1,0 +1,36 @@
+{
+  "warm": {
+    "label": "reliability-warm",
+    "mode": "warm",
+    "enabled": true,
+    "successful": 100,
+    "failed": 0,
+    "hits": 100,
+    "misses": 0,
+    "hit_ratio": 1.0,
+    "latency": {
+      "mean_ms": 19.855691000266233,
+      "median_ms": 18.745849996776087,
+      "p95_ms": 41.35520000272663,
+      "min_ms": 4.86520000413293,
+      "max_ms": 66.92380000458797
+    }
+  },
+  "disabled": {
+    "label": "reliability-disabled",
+    "mode": "cold",
+    "enabled": false,
+    "successful": 100,
+    "failed": 0,
+    "hits": 0,
+    "misses": 100,
+    "hit_ratio": 0.0,
+    "latency": {
+      "mean_ms": 36.675122000451665,
+      "median_ms": 36.116499999479856,
+      "p95_ms": 62.63310000213096,
+      "min_ms": 11.209199998120312,
+      "max_ms": 153.25170000141952
+    }
+  }
+}
