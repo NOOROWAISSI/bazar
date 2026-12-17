@@ -10,6 +10,7 @@ Noor Owaissi and Sara Abd Aldayem
 - [Design source](docs/lab2-design.md)
 - [Final measured results](docs/lab2/measurements/order-balanced-results.md)
 - [Final performance chart](docs/lab2/measurements/order-balanced-performance.svg)
+- [Raw performance measurements (280 requests)](docs/lab2/measurements/order-balanced-raw.csv)
 - [Order load balancing and verification](docs/lab2/order-ingress-balancing.md)
 - [Assignment compliance review](docs/lab2/assignment-compliance.md)
 
