@@ -15,6 +15,7 @@ import load_balancer
 
 
 app = Flask(__name__)
+callback_app = Flask('frontend_callbacks')
 app.logger.setLevel(logging.INFO)
 CATALOG_URL = os.environ.get("CATALOG_URL", "http://127.0.0.1:5001").rstrip("/")
 ORDER_URL = os.environ.get("ORDER_URL", "http://127.0.0.1:5002").rstrip("/")
@@ -45,7 +46,6 @@ def callback_data():
     return data
 
 
-@app.post("/invalidate")
 def invalidate():
     data = callback_data()
     if data is None:
@@ -55,7 +55,6 @@ def invalidate():
     return jsonify(status="invalidated"), 200
 
 
-@app.post("/update-complete")
 def update_complete():
     data = callback_data()
     if data is None:
@@ -63,6 +62,14 @@ def update_complete():
     if not book_cache.complete(data["item_id"], data["operation_id"]):
         return jsonify(error="Unknown or conflicting update"), 409
     return jsonify(status="complete"), 200
+
+
+callback_app.add_url_rule('/invalidate', view_func=invalidate, methods=['POST'])
+callback_app.add_url_rule('/update-complete', view_func=update_complete, methods=['POST'])
+callback_app.add_url_rule('/health', view_func=lambda: ('ok', 200), methods=['GET'])
+if os.environ.get('CALLBACK_INTERNAL_ONLY', 'false').lower() not in ('1', 'true', 'yes'):
+    app.add_url_rule('/invalidate', view_func=invalidate, methods=['POST'])
+    app.add_url_rule('/update-complete', view_func=update_complete, methods=['POST'])
 
 
 def forward_request(url, method="GET", body=None):

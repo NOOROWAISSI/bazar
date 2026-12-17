@@ -6,6 +6,7 @@
 !requirements.txt
 !catalog.py
 !frontend.py
+!frontend_server.py
 !order.py
 !cache.py
 !load_balancer.py
