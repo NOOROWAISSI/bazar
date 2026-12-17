@@ -2,6 +2,7 @@
 import json
 import os
 import socket
+import sys
 import subprocess
 import threading
 import time
@@ -29,8 +30,14 @@ def main():
     base = 'http://127.0.0.1:' + env['FRONTEND_PORT']
     compose = ['docker', 'compose', '-f', 'compose.lab2.yaml', '-p', project]
     def run(*args):
-        return subprocess.run(compose + list(args), env=env, text=True, capture_output=True,
-                              timeout=240, check=True).stdout
+        result = subprocess.run(compose + list(args), env=env, text=True, capture_output=True,
+                                timeout=240)
+        if result.returncode:
+            print(f"Docker Compose failed ({result.returncode}): {' '.join(args)}", flush=True)
+            print(result.stdout, flush=True)
+            print(result.stderr, flush=True)
+            result.check_returncode()
+        return result.stdout
     def database(service, path, sql):
         code = 'import json,sqlite3; c=sqlite3.connect(' + repr(path) + '); print(json.dumps(c.execute(' + repr(sql) + ').fetchall()))'
         return json.loads(run('exec', '-T', service, 'python', '-c', code))
@@ -68,7 +75,13 @@ def main():
                           'orders_on_both': 8, 'purchase_states': states,
                           'public_callback_status': 404}, indent=2))
     finally:
-        run('down', '--volumes', '--remove-orphans')
+        original_error = sys.exc_info()[0] is not None
+        try:
+            run('down', '--volumes', '--remove-orphans')
+        except (subprocess.SubprocessError, OSError):
+            if not original_error:
+                raise
+            print('Cleanup also failed; preserving the original error.', flush=True)
 
 
 if __name__ == '__main__':
