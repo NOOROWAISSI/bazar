@@ -9,6 +9,17 @@ import sys
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlparse
 from urllib.request import Request, urlopen
+from uuid import uuid4
+
+READ_TIMEOUT = 10
+# Leave room for the frontend's 180-second upstream purchase timeout to return.
+PURCHASE_TIMEOUT = 190
+
+
+def valid_request_id(value):
+    if not value.strip() or len(value) > 128:
+        raise argparse.ArgumentTypeError("request ID must contain 1-128 nonblank characters")
+    return value
 
 
 def positive_id(value):
@@ -29,6 +40,8 @@ def main():
     info.add_argument("item_id", type=positive_id)
     purchase = commands.add_parser("purchase", help="Buy one copy of a book")
     purchase.add_argument("item_id", type=positive_id)
+    purchase.add_argument("--request-id", type=valid_request_id,
+                          help="Reuse the ID of an earlier purchase for explicit recovery")
     args = parser.parse_args()
 
     base_url = args.base_url.rstrip("/")
@@ -38,11 +51,16 @@ def main():
 
     method = "POST" if args.command == "purchase" else "GET"
     argument = quote(args.topic, safe="") if args.command == "search" else str(args.item_id)
-    req = Request(f"{base_url}/{args.command}/{argument}", method=method,
-                  headers={"Accept": "application/json"})
+    request_id = (args.request_id or str(uuid4())) if args.command == "purchase" else None
+    body = json.dumps({"request_id": request_id}).encode("utf-8") if request_id else None
+    headers = {"Accept": "application/json"}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    req = Request(f"{base_url}/{args.command}/{argument}", data=body, method=method,
+                  headers=headers)
     try:
         try:
-            response = urlopen(req, timeout=10)
+            response = urlopen(req, timeout=PURCHASE_TIMEOUT if request_id else READ_TIMEOUT)
         except HTTPError as error:
             response = error
         with response:
@@ -50,11 +68,14 @@ def main():
             payload = json.load(response)
     except (ValueError, UnicodeError):
         print("Error: server returned invalid JSON.", file=sys.stderr)
+        if request_id:
+            print(f"Purchase outcome may be unknown; request ID: {request_id}", file=sys.stderr)
         return 1
     except (URLError, TimeoutError, OSError):
         print("Error: cannot reach Frontend or request timed out.", file=sys.stderr)
         if args.command == "purchase":
             print("Purchase outcome may be unknown; do not retry automatically.", file=sys.stderr)
+            print(f"Request ID: {request_id}", file=sys.stderr)
         return 1
 
     if not 200 <= status < 300:
@@ -62,6 +83,7 @@ def main():
         print(f"Error (HTTP {status}): {message}", file=sys.stderr)
         if args.command == "purchase" and status >= 500:
             print("Purchase outcome may be unknown; do not retry automatically.", file=sys.stderr)
+            print(f"Request ID: {request_id}", file=sys.stderr)
         return 1
 
     try:
@@ -85,8 +107,11 @@ def main():
                 raise ValueError("Invalid purchase receipt")
             print(f"bought book {title}")
             print(f"Order ID: {order_id}")
+            print(f"Request ID: {request_id}")
     except (KeyError, TypeError, ValueError):
         print("Error: server response does not match the expected API.", file=sys.stderr)
+        if request_id:
+            print(f"Purchase outcome may be unknown; request ID: {request_id}", file=sys.stderr)
         return 1
     return 0
 

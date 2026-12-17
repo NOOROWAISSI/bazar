@@ -64,6 +64,26 @@ class ClientTests(unittest.TestCase):
         self.assertIn("Order ID: 42", stdout)
         self.assertEqual(stderr, "")
         self.assertEqual(open_url.call_args.args[0].get_method(), "POST")
+        request = open_url.call_args.args[0]
+        request_id = json.loads(request.data)["request_id"]
+        self.assertIn(request_id, stdout)
+        self.assertEqual(request.get_header("Content-type"), "application/json")
+        self.assertEqual(open_url.call_args.kwargs["timeout"], 190)
+
+    def test_explicit_retry_preserves_identity(self):
+        with patch("client.urlopen", side_effect=TimeoutError()) as open_url:
+            result, _, stderr = self.run_client("purchase", "2", "--request-id", "known-id")
+        self.assertEqual(result, 1)
+        self.assertIn("known-id", stderr)
+        self.assertEqual(json.loads(open_url.call_args.args[0].data), {"request_id": "known-id"})
+        self.assertEqual(open_url.call_count, 1)
+
+    def test_invalid_request_id_is_rejected(self):
+        for request_id in ("   ", "x" * 129):
+            with self.subTest(request_id=request_id), patch("client.urlopen") as open_url:
+                with self.assertRaises(SystemExit):
+                    self.run_client("purchase", "2", "--request-id", request_id)
+                open_url.assert_not_called()
 
     def test_http_error_statuses_are_reported(self):
         cases = ((404, {"error": "Book not found"}, "Book not found"),
