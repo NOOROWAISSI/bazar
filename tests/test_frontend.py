@@ -54,6 +54,33 @@ class FrontendGuardTests(unittest.TestCase):
         self.assertFalse(thread.is_alive())
         self.assertEqual(results, [503])
 
+    def test_cached_hit_invalidated_before_acceptance_is_rejected(self):
+        frontend.book_cache = BookCache(enabled=True)
+        self.assertTrue(frontend.book_cache.store_if_current(1, {'id': 1}, 0))
+        entered, release = threading.Event(), threading.Event()
+        results = []
+        original = frontend.book_cache.lookup
+        def paused(item):
+            result = original(item)
+            entered.set()
+            self.assertTrue(release.wait(5))
+            return result
+        def read():
+            with frontend.app.test_client() as client:
+                results.append(client.get('/info/1').status_code)
+        with patch.object(frontend.book_cache, 'lookup', side_effect=paused):
+            thread = threading.Thread(target=read)
+            thread.start()
+            try:
+                self.assertTrue(entered.wait(5))
+                self.assertEqual(self.post('/invalidate').status_code, 200)
+                self.assertEqual(self.post('/update-complete').status_code, 200)
+            finally:
+                release.set()
+                thread.join(5)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(results, [503])
+
 
 class FrontendRoutingTests(unittest.TestCase):
     def setUp(self):

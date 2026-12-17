@@ -109,6 +109,10 @@ def info(item_id):
     if guarded:
         return jsonify(error="Item update in progress; retry later"), 503
     if cached is not None:
+        # This locked generation check is the read's acceptance point. An
+        # invalidation after it may overlap response delivery, as with misses.
+        if not book_cache.is_current(item_id, generation):
+            return jsonify(error="Item changed during read; retry later"), 503
         return jsonify(cached), 200
     response = forward_request(f"{catalog_url()}/query/item/{item_id}")
     payload, status = response
