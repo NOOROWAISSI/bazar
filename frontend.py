@@ -2,6 +2,7 @@
 
 import json
 import logging
+import math
 import os
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
@@ -10,13 +11,28 @@ from urllib.request import Request, urlopen
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 from cache import BookCache
+import load_balancer
 
 
 app = Flask(__name__)
 app.logger.setLevel(logging.INFO)
 CATALOG_URL = os.environ.get("CATALOG_URL", "http://127.0.0.1:5001").rstrip("/")
 ORDER_URL = os.environ.get("ORDER_URL", "http://127.0.0.1:5002").rstrip("/")
-book_cache = BookCache(enabled=os.environ.get("CACHE_ENABLED", "true").lower() in ("1", "true", "yes"))
+book_cache = BookCache(enabled=os.environ.get("CACHE_ENABLED", "false").lower() in ("1", "true", "yes"))
+REPLICATED_MODE = os.environ.get("REPLICATED_MODE", "false").lower() in ("1", "true", "yes")
+
+
+def catalog_url():
+    return load_balancer.next_catalog() if REPLICATED_MODE else CATALOG_URL
+
+
+def order_url():
+    return load_balancer.order_primary() if REPLICATED_MODE else ORDER_URL
+
+
+@app.get("/cache/stats")
+def cache_stats():
+    return jsonify(book_cache.stats())
 
 
 def callback_data():
@@ -72,23 +88,36 @@ def forward_request(url, method="GET"):
 @app.get("/search/<topic>")
 def search(topic):
     # Encode spaces and other URL characters before contacting Catalog.
-    return forward_request(CATALOG_URL + "/query/topic/" + quote(topic, safe=""))
+    return forward_request(catalog_url() + "/query/topic/" + quote(topic, safe=""))
 
 
 @app.get("/info/<int:item_id>")
 def info(item_id):
-    _, generation, guarded = book_cache.lookup(item_id)
+    cached, generation, guarded = book_cache.lookup(item_id)
     if guarded:
         return jsonify(error="Item update in progress; retry later"), 503
-    response = forward_request(f"{CATALOG_URL}/query/item/{item_id}")
-    if not book_cache.is_current(item_id, generation):
+    if cached is not None:
+        return jsonify(cached), 200
+    response = forward_request(f"{catalog_url()}/query/item/{item_id}")
+    payload, status = response
+    data = payload.get_json()
+    valid = (status == 200 and isinstance(data, dict) and type(data.get("id")) is int
+             and data["id"] == item_id and isinstance(data.get("title"), str)
+             and isinstance(data.get("topic"), str)
+             and type(data.get("price")) in (int, float) and math.isfinite(data["price"])
+             and data["price"] >= 0 and type(data.get("quantity")) is int and data["quantity"] >= 0)
+    if valid:
+        current = book_cache.store_if_current(item_id, data, generation)
+    else:
+        current = book_cache.is_current(item_id, generation)
+    if not current:
         return jsonify(error="Item changed during read; retry later"), 503
     return response
 
 
 @app.post("/purchase/<int:item_id>")
 def purchase(item_id):
-    return forward_request(f"{ORDER_URL}/purchase/{item_id}", method="POST")
+    return forward_request(f"{order_url()}/purchase/{item_id}", method="POST")
 
 
 @app.errorhandler(HTTPException)

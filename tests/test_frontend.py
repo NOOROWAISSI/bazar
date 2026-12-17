@@ -51,3 +51,51 @@ class FrontendGuardTests(unittest.TestCase):
                 thread.join(5)
         self.assertFalse(thread.is_alive())
         self.assertEqual(results, [503])
+
+
+class FrontendRoutingTests(unittest.TestCase):
+    def setUp(self):
+        self.old_cache = frontend.book_cache
+        frontend.book_cache = BookCache()
+        self.addCleanup(setattr, frontend, "book_cache", self.old_cache)
+        self.client = frontend.app.test_client()
+
+    def test_cache_hit_miss_and_stats(self):
+        book = {"id": 1, "title": "Book", "topic": "T", "price": 2.0, "quantity": 3}
+        with patch.object(frontend, 'forward_request', side_effect=lambda url: (frontend.jsonify(book), 200)) as forward:
+            self.assertEqual(self.client.get('/info/1').get_json(), book)
+            self.assertEqual(self.client.get('/info/1').get_json(), book)
+            self.assertEqual(forward.call_count, 1)
+        self.assertEqual(self.client.get('/cache/stats').get_json()['hits'], 1)
+        self.assertEqual(self.client.get('/cache/stats').get_json()['misses'], 1)
+
+    def test_bad_and_failed_responses_are_not_cached(self):
+        with patch.object(frontend, 'forward_request', side_effect=lambda url: (frontend.jsonify(id=1), 200)) as forward:
+            self.client.get('/info/1')
+            self.client.get('/info/1')
+            self.assertEqual(forward.call_count, 2)
+        with patch.object(frontend, 'forward_request', side_effect=lambda url: (frontend.jsonify(error='down'), 503)) as forward:
+            self.assertEqual(self.client.get('/info/1').status_code, 503)
+            self.assertEqual(self.client.get('/info/1').status_code, 503)
+            self.assertEqual(forward.call_count, 2)
+
+    def test_disabled_cache_and_routing(self):
+        frontend.book_cache = BookCache(enabled=False)
+        book = {"id": 1, "title": "Book", "topic": "T", "price": 2, "quantity": 3}
+        with patch.object(frontend, 'REPLICATED_MODE', True), \
+             patch.object(frontend.load_balancer, 'next_catalog', side_effect=['http://c1', 'http://c2']), \
+             patch.object(frontend.load_balancer, 'order_primary', return_value='http://primary'), \
+             patch.object(frontend, 'forward_request', side_effect=lambda *a, **k: (frontend.jsonify(book), 200)) as forward:
+            self.client.get('/info/1')
+            self.client.get('/info/1')
+            self.client.post('/purchase/1')
+            self.assertEqual([call.args[0] for call in forward.call_args_list],
+                             ['http://c1/query/item/1', 'http://c2/query/item/1', 'http://primary/purchase/1'])
+
+    def test_single_service_compatibility(self):
+        with patch.object(frontend, 'REPLICATED_MODE', False), \
+             patch.object(frontend, 'forward_request', side_effect=lambda *a, **k: (frontend.jsonify([]), 200)) as forward:
+            self.client.get('/search/topic')
+            self.client.post('/purchase/1')
+            self.assertTrue(forward.call_args_list[0].args[0].startswith(frontend.CATALOG_URL))
+            self.assertTrue(forward.call_args_list[1].args[0].startswith(frontend.ORDER_URL))
