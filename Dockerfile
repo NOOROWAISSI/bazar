@@ -5,7 +5,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt waitress==3.0.2
-COPY catalog.py frontend.py order.py ./
+COPY catalog.py frontend.py order.py cache.py load_balancer.py ./
 RUN useradd --create-home app && mkdir -p /app/data /data && chown -R app:app /app/data /data
 USER app
 CMD ["waitress-serve", "--listen=0.0.0.0:5000", "frontend:app"]

@@ -1,0 +1,83 @@
+services:
+  catalog-backup:
+    build: .
+    command: ["waitress-serve", "--listen=0.0.0.0:5003", "catalog:app"]
+    environment:
+      CATALOG_ROLE: backup
+      CATALOG_DATABASE_PATH: /data/catalog.db
+    volumes: ["catalog-backup:/data"]
+    ports: ["127.0.0.1:${CATALOG_BACKUP_PORT:-5003}:5003"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5003/query/item/1', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  catalog-primary:
+    build: .
+    command: ["waitress-serve", "--listen=0.0.0.0:5001", "catalog:app"]
+    environment:
+      CATALOG_ROLE: primary
+      CATALOG_DATABASE_PATH: /data/catalog.db
+      CATALOG_PEER_URL: http://catalog-backup:5003
+      CATALOG_CACHE_URL: http://frontend:5000
+    volumes: ["catalog-primary:/data"]
+    ports: ["127.0.0.1:${CATALOG_PRIMARY_PORT:-5001}:5001"]
+    depends_on:
+      catalog-backup: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/query/item/1', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  order-backup:
+    build: .
+    command: ["waitress-serve", "--listen=0.0.0.0:5004", "order:app"]
+    environment:
+      ORDER_ROLE: backup
+      ORDER_DATABASE_PATH: /data/orders.db
+    volumes: ["order-backup:/data"]
+    ports: ["127.0.0.1:${ORDER_BACKUP_PORT:-5004}:5004"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5004/health', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  order-primary:
+    build: .
+    command: ["waitress-serve", "--listen=0.0.0.0:5002", "order:app"]
+    environment:
+      ORDER_ROLE: primary
+      ORDER_DATABASE_PATH: /data/orders.db
+      ORDER_PEER_URL: http://order-backup:5004
+      CATALOG_URL: http://catalog-primary:5001
+    volumes: ["order-primary:/data"]
+    ports: ["127.0.0.1:${ORDER_PRIMARY_PORT:-5002}:5002"]
+    depends_on:
+      catalog-primary: {condition: service_healthy}
+      order-backup: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5002/health', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  frontend:
+    build: .
+    command: ["waitress-serve", "--listen=0.0.0.0:5000", "frontend:app"]
+    environment:
+      REPLICATED_MODE: "true"
+      CACHE_ENABLED: "true"
+      CATALOG_URLS: http://catalog-primary:5001,http://catalog-backup:5003
+      ORDER_URLS: http://order-primary:5002,http://order-backup:5004
+    ports: ["127.0.0.1:${FRONTEND_PORT:-5000}:5000"]
+    depends_on:
+      order-primary: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/cache/stats', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+volumes:
+  catalog-primary:
+  catalog-backup:
+  order-primary:
+  order-backup:
