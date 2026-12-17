@@ -14,7 +14,7 @@ Sara's work covers independent Order instances, primary-to-backup Order replicat
 | Order Primary | 5002 | Own SQLite database; handles purchases |
 | Order Backup | 5004 | Separate SQLite database; receives replicated order records |
 
-In replicated mode the frontend rotates Catalog reads with Noor's thread-safe round robin selector and sends purchases only to the first Order URL. Order Primary reads and writes Catalog Primary. Catalog Primary persists operation identity, coordinates frontend invalidation, updates and replicates to Catalog Backup, and reports completion to the frontend. Order Primary persists the purchase request ID plus separate reservation and compensation operation IDs before changing stock; it persists the order and waits for backup acknowledgment before returning success. Repeated completed purchases with the same request ID return the same receipt on the primary, and conflicting item IDs are rejected. Order Backup stores order records, not purchase identity state; it rejects direct purchases.
+In replicated mode the frontend rotates Catalog reads and Order purchase ingress with Noor's thread-safe round robin selectors. Backup forwards purchases to Primary with the original request ID; only Primary executes writes. Order Primary reads and writes Catalog Primary. Catalog Primary persists operation identity, coordinates frontend invalidation, updates and replicates to Catalog Backup, and reports completion to the frontend. Order Primary persists the purchase request ID plus separate reservation and compensation operation IDs before changing stock; it persists the order and waits for backup acknowledgment before returning success. Repeated completed purchases with the same request ID return the same receipt on the primary, and conflicting item IDs are rejected. Order Backup stores replicated order records, not purchase identity state; when configured with ORDER_PRIMARY_URL it accepts and forwards purchases without executing writes locally.
 
 The frontend cache stores defensive copies of valid successful book information responses. `/cache/stats` exposes enabled state, hits, misses, and hit ratio. `/invalidate` marks an item guarded, evicts it and advances its generation; `/update-complete` releases the matching operation guard. Callbacks are idempotent. Reads during a guard and in-flight responses crossing a generation change receive retryable 503 responses. Guards remain active when cache storage is disabled. No cache lock is held across network requests. Topic searches are not cached. Purchases are never automatically retried.
 
@@ -31,7 +31,7 @@ docker compose -f compose.lab2.yaml -p bazar-lab2 ps
 
 This separate configuration uses four project-scoped named volumes and binds the five ports to loopback. Set `CATALOG_PRIMARY_PORT`, `CATALOG_BACKUP_PORT`, `ORDER_PRIMARY_PORT`, `ORDER_BACKUP_PORT`, or `FRONTEND_PORT` to change host ports. Use a fresh project name for disposable experiments; do not point tests at existing databases. `docker compose -f compose.lab2.yaml -p bazar-lab2 down` stops and removes the containers and network while preserving volumes. The original `compose.yaml` remains the three-service Lab 1 configuration.
 
-The Docker frontend runs public Waitress on 5000 and an independent callback Waitress pool on internal-only port 5005, in the same process and sharing one cache and guard state. Catalog uses the internal listener; the public listener does not expose callback routes when `CALLBACK_INTERNAL_ONLY=true`. The internal listener is unauthenticated and assumes a trusted Compose network. The health check probes both listeners.
+The Docker frontend runs public Waitress on 5000 and an independent callback Waitress pool on internal-only port 5005, in the same process and sharing one cache and guard state. Catalog uses the internal listener; the public listener does not expose callback routes when `CALLBACK_INTERNAL_ONLY=true`. The internal listener is unauthenticated and assumes a trusted Compose network. The health check probes both listeners. The updated Order Backup has public ingress on 5004 and an internal replication listener on 5006, with separate worker pools. The primary sends replication to the internal port; it is not published on the host.
 
 ## Native startup
 
@@ -49,6 +49,7 @@ $env:CATALOG_PEER_URL='http://127.0.0.1:5003'; $env:CATALOG_CACHE_URL='http://12
 
 # Order backup, separate terminal
 $env:ORDER_ROLE='backup'; $env:ORDER_PORT='5004'; $env:ORDER_DATABASE_PATH="$d/order-backup.db"
+$env:ORDER_PRIMARY_URL='http://127.0.0.1:5002'
 & 'C:\Users\user\AppData\Local\Programs\Python\Python313\python.exe' order.py
 
 # Order primary, separate terminal
@@ -66,6 +67,8 @@ $env:ORDER_URLS='http://127.0.0.1:5002,http://127.0.0.1:5004'
 `CATALOG_DATABASE_PATH`, `ORDER_DATABASE_PATH`, `CATALOG_ROLE`, `ORDER_ROLE`, `CATALOG_PEER_URL`, `ORDER_PEER_URL`, `CATALOG_CACHE_URL`, `CATALOG_URL`, `CATALOG_URLS`, `ORDER_URLS`, `CATALOG_PORT`, `ORDER_PORT`, `REPLICATED_MODE`, and `CACHE_ENABLED` configure these paths. `ORDER_URL` and `CATALOG_URL` remain available for standalone frontend mode. Cache storage defaults off and replicated routing defaults off. Enable callbacks before relying on replicated reads or caching; do not send writes until the frontend is ready. Native Flask servers are for local lab use.
 
 ## Verification and measurements
+
+All recorded results below precede the Order ingress-balancing change. Rerun the updated test suite, Docker concurrency verification and submission measurements on the new branch before claiming final results.
 
 The recorded full Python unittest suite passed 66 tests in 57.172 seconds, including five real native service processes with disposable databases. After the CLI identity change, a separate full run passed 68 tests in 50.973 seconds on December 17, 2026. The integration test covers seven-book search, routing and caching, invalidation and delayed reads, duplicate requests, stock and Order replication, oversell prevention, and explicit recovery after an Order backup interruption. The timeout regression delayed the actual invalidation and Catalog backup response handlers by 2.7 seconds each and completed a purchase in over five seconds with matching replicas. Existing tests verify conservative unknown-outcome handling for a Catalog timeout. The deterministic cache-hit race test rejects a response invalidated before acceptance.
 
