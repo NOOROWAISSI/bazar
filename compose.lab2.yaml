@@ -31,14 +31,16 @@ services:
       retries: 20
   order-backup:
     build: .
-    command: ["waitress-serve", "--listen=0.0.0.0:5004", "order:app"]
+    command: ["python", "order_backup_server.py"]
     environment:
       ORDER_ROLE: backup
       ORDER_DATABASE_PATH: /data/orders.db
+      ORDER_PRIMARY_URL: http://order-primary:5002
+      ORDER_REPLICATION_INTERNAL_ONLY: "true"
     volumes: ["order-backup:/data"]
     ports: ["127.0.0.1:${ORDER_BACKUP_PORT:-5004}:5004"]
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5004/health', timeout=2)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5004/health', timeout=2); urllib.request.urlopen('http://127.0.0.1:5006/health', timeout=2)"]
       interval: 2s
       timeout: 3s
       retries: 20
@@ -48,7 +50,7 @@ services:
     environment:
       ORDER_ROLE: primary
       ORDER_DATABASE_PATH: /data/orders.db
-      ORDER_PEER_URL: http://order-backup:5004
+      ORDER_PEER_URL: http://order-backup:5006
       CATALOG_URL: http://catalog-primary:5001
     volumes: ["order-primary:/data"]
     ports: ["127.0.0.1:${ORDER_PRIMARY_PORT:-5002}:5002"]
