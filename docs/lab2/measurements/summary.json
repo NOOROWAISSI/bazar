@@ -1,0 +1,77 @@
+{
+  "disabled": {
+    "label": "disabled",
+    "mode": "cold",
+    "enabled": false,
+    "successful": 100,
+    "failed": 0,
+    "hits": 0,
+    "misses": 100,
+    "hit_ratio": 0.0,
+    "latency": {
+      "mean_ms": 21.92682099994272,
+      "median_ms": 21.15964999757125,
+      "p95_ms": 43.92090000328608,
+      "min_ms": 7.040800002869219,
+      "max_ms": 53.12719999346882
+    }
+  },
+  "cold": {
+    "label": "cold",
+    "mode": "cold",
+    "enabled": true,
+    "successful": 100,
+    "failed": 0,
+    "hits": 0,
+    "misses": 100,
+    "hit_ratio": 0.0,
+    "latency": {
+      "mean_ms": 21.940486999883433,
+      "median_ms": 20.704249996924773,
+      "p95_ms": 37.59359999821754,
+      "min_ms": 6.861200003186241,
+      "max_ms": 40.46789999847533
+    },
+    "speedup": 0.9993771332450011,
+    "latency_reduction_percent": -0.06232549597933179
+  },
+  "warm": {
+    "label": "warm",
+    "mode": "warm",
+    "enabled": true,
+    "successful": 100,
+    "failed": 0,
+    "hits": 100,
+    "misses": 0,
+    "hit_ratio": 1.0,
+    "latency": {
+      "mean_ms": 14.103152000097907,
+      "median_ms": 14.995050001743948,
+      "p95_ms": 28.57659999426687,
+      "min_ms": 2.7009999976144172,
+      "max_ms": 37.184199994953815
+    },
+    "speedup": 1.5547461304955446,
+    "latency_reduction_percent": 35.68081756979387
+  },
+  "updates_callback_false": {
+    "exit": 0,
+    "stdout": "Successful requests: 20/20\nMean latency: 93.347 ms\nRaw measurements: C:\\Users\\user\\bazar\\docs\\lab2\\measurements\\write.csv\n",
+    "stderr": ""
+  },
+  "updates_callback_true": {
+    "exit": 0,
+    "stdout": "Successful requests: 20/20\nMean latency: 120.683 ms\nRaw measurements: C:\\Users\\user\\bazar\\docs\\lab2\\measurements\\write.csv\n",
+    "stderr": ""
+  },
+  "purchases_cache_false": {
+    "exit": 0,
+    "stdout": "Successful requests: 10/10\nMean latency: 207.789 ms\nRaw measurements: C:\\Users\\user\\bazar\\docs\\lab2\\measurements\\write.csv\n",
+    "stderr": ""
+  },
+  "purchases_cache_true": {
+    "exit": 0,
+    "stdout": "Successful requests: 10/10\nMean latency: 219.714 ms\nRaw measurements: C:\\Users\\user\\bazar\\docs\\lab2\\measurements\\write.csv\n",
+    "stderr": ""
+  }
+}

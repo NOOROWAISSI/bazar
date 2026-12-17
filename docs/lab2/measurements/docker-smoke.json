@@ -1,0 +1,22 @@
+{
+  "project": "bazar-sara-smoke-6103702f1b",
+  "startup": "healthy",
+  "initial_quantity": 10,
+  "final_quantity": 9,
+  "first_status": 201,
+  "duplicate_status": 201,
+  "same_receipt": true,
+  "cache_before": {
+    "enabled": true,
+    "hit_ratio": 0.5,
+    "hits": 1,
+    "misses": 1
+  },
+  "cache_after": {
+    "enabled": true,
+    "hit_ratio": 0.3333333333333333,
+    "hits": 1,
+    "misses": 2
+  },
+  "replicas_equal": true
+}
