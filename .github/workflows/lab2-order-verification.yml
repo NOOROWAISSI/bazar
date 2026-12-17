@@ -1,0 +1,29 @@
+name: Lab 2 Order verification
+
+on:
+  push:
+    branches: [lab2-order-balancing]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Native regression suite
+        env:
+          CATALOG_ROLE: standalone
+          ORDER_ROLE: standalone
+          CATALOG_DATABASE_PATH: /tmp/bazar-ci-catalog.db
+          ORDER_DATABASE_PATH: /tmp/bazar-ci-orders.db
+        run: python -B -m unittest discover -s tests -v
+      - name: Docker concurrency verification
+        run: python verify_docker_concurrency.py
