@@ -113,13 +113,15 @@ class FrontendRoutingTests(unittest.TestCase):
         book = {"id": 1, "title": "Book", "topic": "T", "price": 2, "quantity": 3}
         with patch.object(frontend, 'REPLICATED_MODE', True), \
              patch.object(frontend.load_balancer, 'next_catalog', side_effect=['http://c1', 'http://c2']), \
-             patch.object(frontend.load_balancer, 'order_primary', return_value='http://primary'), \
+             patch.object(frontend.load_balancer, 'next_order', side_effect=['http://primary', 'http://backup']), \
              patch.object(frontend, 'forward_request', side_effect=lambda *a, **k: (frontend.jsonify(book), 200)) as forward:
             self.client.get('/info/1')
             self.client.get('/info/1')
             self.client.post('/purchase/1')
+            self.client.post('/purchase/1')
             self.assertEqual([call.args[0] for call in forward.call_args_list],
-                             ['http://c1/query/item/1', 'http://c2/query/item/1', 'http://primary/purchase/1'])
+                             ['http://c1/query/item/1', 'http://c2/query/item/1',
+                              'http://primary/purchase/1', 'http://backup/purchase/1'])
 
     def test_single_service_compatibility(self):
         with patch.object(frontend, 'REPLICATED_MODE', False), \
@@ -133,13 +135,13 @@ class FrontendRoutingTests(unittest.TestCase):
         class Response(BytesIO):
             status = 201
         with patch.object(frontend, 'REPLICATED_MODE', True), \
-             patch.object(frontend.load_balancer, 'order_primary', return_value='http://primary'), \
+             patch.object(frontend.load_balancer, 'next_order', side_effect=['http://primary', 'http://backup']), \
              patch.object(frontend, 'urlopen', side_effect=lambda *a, **k: Response(b'{"order_id":1}')) as upstream:
             for _ in range(2):
                 self.assertEqual(self.client.post('/purchase/1', json={'request_id': '  stable-id  '}).status_code, 201)
-            for call in upstream.call_args_list:
+            for call, host in zip(upstream.call_args_list, ('primary', 'backup')):
                 req = call.args[0]
-                self.assertEqual(req.full_url, 'http://primary/purchase/1')
+                self.assertEqual(req.full_url, f'http://{host}/purchase/1')
                 self.assertEqual(json.loads(req.data), {'request_id': '  stable-id  '})
                 self.assertEqual(req.get_header('Content-type'), 'application/json')
 
