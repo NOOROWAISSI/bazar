@@ -21,6 +21,8 @@ CATALOG_URL = os.environ.get("CATALOG_URL", "http://127.0.0.1:5001").rstrip("/")
 ORDER_URL = os.environ.get("ORDER_URL", "http://127.0.0.1:5002").rstrip("/")
 book_cache = BookCache(enabled=os.environ.get("CACHE_ENABLED", "false").lower() in ("1", "true", "yes"))
 REPLICATED_MODE = os.environ.get("REPLICATED_MODE", "false").lower() in ("1", "true", "yes")
+READ_TIMEOUT = 5
+PURCHASE_TIMEOUT = 180
 
 
 def catalog_url():
@@ -80,7 +82,7 @@ def forward_request(url, method="GET", body=None):
     upstream_request = Request(url, data=body, method=method, headers=headers)
     try:
         try:
-            response = urlopen(upstream_request, timeout=5)
+            response = urlopen(upstream_request, timeout=PURCHASE_TIMEOUT if method == 'POST' else READ_TIMEOUT)
         except HTTPError as error:
             # A 404 or 409 is a valid backend result, not a connection failure.
             response = error

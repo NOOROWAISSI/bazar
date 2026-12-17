@@ -22,7 +22,9 @@ DATABASE_PATH = Path(
     )
 )
 CATALOG_URL = os.environ.get("CATALOG_URL", "http://127.0.0.1:5001").rstrip("/")
-CATALOG_TIMEOUT = (3.05, 5)
+CATALOG_TIMEOUT = (3.05, 45)
+ORDER_REPLICATION_TIMEOUT = (3.05, 8)
+PURCHASE_QUEUE_TIMEOUT = 10
 ORDER_ROLE = os.environ.get("ORDER_ROLE", "standalone")
 ORDER_PEER_URL = os.environ.get("ORDER_PEER_URL", "").rstrip("/")
 PURCHASE_LOCK = threading.Lock()
@@ -134,7 +136,7 @@ def replicate_to_backup(record):
         response = requests.post(
             f"{ORDER_PEER_URL}/internal/replicate/order",
             json=record,
-            timeout=CATALOG_TIMEOUT,
+            timeout=ORDER_REPLICATION_TIMEOUT,
         )
         return response.status_code in (200, 201)
     except requests.RequestException:
@@ -154,8 +156,12 @@ def purchase(item_id):
             return jsonify(error="Provide a valid request_id"), 400
     else:
         request_id = str(uuid4())
-    with PURCHASE_LOCK:
+    if not PURCHASE_LOCK.acquire(timeout=PURCHASE_QUEUE_TIMEOUT):
+        return purchase_error("Order is busy; purchase was not started", 503, request_id)
+    try:
         return execute_purchase(item_id, request_id)
+    finally:
+        PURCHASE_LOCK.release()
 
 
 def purchase_error(message, status, request_id, operation_id=None, compensation_id=None, **extra):
